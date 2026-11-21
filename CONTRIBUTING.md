@@ -18,6 +18,15 @@ and explicit replacement instructions; never rewrite published versions. Keep
 Home Assistant discovery as the HA-specific integration layer; Launcher.MQTT's
 command/state protocol is usable by other MQTT clients too.
 
+Every pull request that changes a file under `plugins/<Component>/` must
+increase that component's `version.txt` (SemVer precedence) and add a
+non-empty `## <new version>` section to its `CHANGELOG.md`; CI fails otherwise.
+Markdown (`*.md`) files and anything under a `test`/`tests` directory or a
+`*.Tests` project directory are exempt.
+Check locally with `pwsh ./eng/Validate-VersionBump.ps1 -BaseRef origin/main`.
+Changes outside `plugins/` (shared build files, `eng/`) are not covered by this
+check; bump each affected component deliberately.
+
 Before submitting changes, run the repository checks and the validation
 command(s) for affected components from the root [README](README.md#build-and-validate).
 See [Plugin releases](RELEASES.md) for versioning, packaging, and release

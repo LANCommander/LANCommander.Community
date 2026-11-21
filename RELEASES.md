@@ -29,6 +29,12 @@ replace a published release asset; choose a new version and matching changelog
 entry for subsequent changes. Values in the files alone do not mean a version
 has been published.
 
+Pull-request CI (`version-bump` job, `eng/Validate-VersionBump.ps1`) fails when
+any file under a component's directory changed relative to the PR base but
+its `version.txt` is not higher than the base version, or its changelog lacks
+a non-empty section for the new version. Markdown files and test
+directories/projects (`test/`, `tests/`, `*.Tests/`) are exempt.
+
 ### Package identity normalization
 
 The next RecompCatalog release is 0.4.4 under
