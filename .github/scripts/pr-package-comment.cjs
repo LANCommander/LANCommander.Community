@@ -43,25 +43,33 @@ module.exports = async function commentPackages({ github, context, core }) {
   const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
     owner, repo, run_id: run.id, per_page: 100,
   });
-  const packages = artifacts.flatMap(artifact => {
-    const match = /^pr-package-((?:Server|Launcher)\.[A-Za-z][A-Za-z0-9]*)-([0-9]+)-([0-9]+)$/.exec(artifact.name);
-    return match && match[2] === String(run.id) && match[3] === String(run.run_attempt) && !artifact.expired ?
-      [{ component: match[1], id: artifact.id }] : [];
-  }).sort((a, b) => a.component.localeCompare(b.component));
+  const latest = new Map();
+  for (const artifact of artifacts) {
+    const match = /^pr-package-((?:Server|Launcher)\.[A-Za-z][A-Za-z0-9]*)-([1-9][0-9]*)-([1-9][0-9]*)$/.exec(artifact.name);
+    if (!match || match[2] !== String(run.id) || artifact.expired) continue;
+    const attempt = Number(match[3]);
+    if (!Number.isSafeInteger(attempt) || attempt > run.run_attempt) continue;
+    const component = match[1];
+    if (!latest.has(component) || attempt > latest.get(component).attempt) {
+      latest.set(component, { component, id: artifact.id, attempt });
+    }
+  }
+  const packages = [...latest.values()].sort((a, b) => a.component.localeCompare(b.component));
   const server = process.env.GITHUB_SERVER_URL || 'https://github.com';
   const runUrl = `${server}/${repository}/actions/runs/${run.id}`;
   const lines = [
     marker, '### PR plugin packages',
     `Commit \`${run.head_sha}\` · [CI run ${run.id}, attempt ${run.run_attempt}](${runUrl}) · **${run.conclusion}**`,
     '',
-    ...packages.map(pkg => `- [${pkg.component}: download package ZIP](${runUrl}/artifacts/${pkg.id})`),
+    ...packages.map(pkg => `- [${pkg.component}: download package ZIP](${runUrl}/artifacts/${pkg.id}) (attempt ${pkg.attempt})`),
     ...(packages.length ? [
       '',
+      'Latest available package per plugin across this run\'s attempts; plugins not rerun keep their earlier package.',
       'Each ZIP contains the `.nupkg`, SHA-256 sidecar and build manifest. Extract it before installing.',
       'Artifacts expire after 7 days and downloading requires GitHub sign-in and repository access.',
       '**Untrusted PR builds, not published releases.** Versions are unchanged; do not install over a trusted release without a backup.',
     ] : [
-      'No downloadable packages were produced by this attempt (documentation-only, failed, cancelled, or expired). See the CI run for details.',
+      'No downloadable packages are available from this run (documentation-only, failed, cancelled, or expired). See the CI run for details.',
     ]),
     '',
     'Direct download links are also available in the CI job summaries when PR comments are restricted.',
