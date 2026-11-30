@@ -15,12 +15,16 @@ function Assert-Fails {
 
 $releaseWorkflow = Get-Content -LiteralPath (Join-Path $repositoryRoot '.github/workflows/release-plugin.yml') -Raw
 $callerWorkflow = Get-Content -LiteralPath (Join-Path $repositoryRoot '.github/workflows/release.yml') -Raw
-$launcherJob = [regex]::Match($callerWorkflow, '(?ms)^  launcher-mqtt:\r?\n(?<body>.*?)(?=^  [A-Za-z0-9_-]+:|\z)').Groups['body'].Value
-if ($launcherJob -notmatch 'packages:\s+write' -or
-    $launcherJob -notmatch 'id-token:\s+write' -or
-    $launcherJob -match 'secrets:|nuget_api_key' -or
-    $launcherJob -notmatch 'uses:\s+\./\.github/workflows/release-plugin\.yml') {
-    throw 'Launcher releases must use the shared workflow with package and OIDC permissions and no forwarded NuGet.org secret.'
+$componentJob = [regex]::Match($callerWorkflow, '(?ms)^  component-release:\r?\n(?<body>.*?)(?=^  [A-Za-z0-9_-]+:|\z)').Groups['body'].Value
+if ($componentJob -notmatch 'needs:\s+plan' -or
+    $componentJob -notmatch 'plugin:\s+\$\{\{\s*needs\.plan\.outputs\.plugin\s*\}\}' -or
+    $componentJob -notmatch 'packages:\s+write' -or
+    $componentJob -notmatch 'id-token:\s+write' -or
+    $componentJob -match 'secrets:|nuget_api_key' -or
+    $componentJob -notmatch 'uses:\s+\./\.github/workflows/release-plugin\.yml' -or
+    ([regex]::Matches($callerWorkflow, 'uses:\s+\./\.github/workflows/release-plugin\.yml')).Count -ne 1 -or
+    $releaseWorkflow -notmatch 'group:\s+plugin-release-\$\{\{\s*inputs\.plugin\s*\}\}') {
+    throw 'All registered releases must use one plan-selected workflow with per-plugin concurrency, package and OIDC permissions and no forwarded NuGet.org secret.'
 }
 $trustedPublishingJob = [regex]::Match($releaseWorkflow, '(?ms)^  nuget-trusted-publishing:\r?\n(?<body>.*?)(?=^  [A-Za-z0-9_-]+:|\z)').Groups['body'].Value
 $buildJob = [regex]::Match($releaseWorkflow, '(?ms)^  build:\r?\n(?<body>.*?)(?=^  [A-Za-z0-9_-]+:|\z)').Groups['body'].Value
@@ -66,9 +70,8 @@ foreach ($job in @('nuget-trusted-publishing', 'build', 'publish', 'publish-gith
     }
 }
 if ($callerWorkflow -match 'secrets:|NUGET_API_KEY' -or
-    @([regex]::Matches($callerWorkflow, 'id-token:\s+write')).Count -ne 4 -or
-    $callerWorkflow -notmatch 'server-quake3:') {
-    throw 'The tag caller must grant the OIDC permission ceiling to every component job and forward no NuGet.org secret.'
+    @([regex]::Matches($callerWorkflow, 'id-token:\s+write')).Count -ne 1) {
+    throw 'The tag caller must grant the OIDC permission ceiling to the shared component job and forward no NuGet.org secret.'
 }
 if ((Test-Path -LiteralPath (Join-Path $repositoryRoot '.github/workflows/publish-nuget.yml')) -or
     (Test-Path -LiteralPath (Join-Path $repositoryRoot '.github/workflows/publish-github-packages.yml'))) {

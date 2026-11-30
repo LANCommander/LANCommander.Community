@@ -43,7 +43,7 @@ LANCommander server build that carries the plugin contracts described under
    verify the hash:
 
    ```powershell
-   $package = 'LANCommander.Community.Server.RecompCatalog.0.4.4.nupkg'
+   $package = 'LANCommander.Community.Server.RecompCatalog.0.4.5.nupkg'
    $expected = (Get-Content "$package.sha256").Split(' ')[0]
    (Get-FileHash $package -Algorithm SHA256).Hash.ToLowerInvariant() -eq $expected
    ```
@@ -84,8 +84,8 @@ checksum. Host assemblies are compile-time references, not bundled dependencies.
 dotnet pack .\plugins\Server.RecompCatalog\LANCommander.Community.Server.RecompCatalog\LANCommander.Community.Server.RecompCatalog.csproj -c Release -o artifacts
 ```
 
-Pull request CI validates all components. A component tag publishes this
-package to the repository's GitHub Release and GitHub Packages NuGet feed.
+Pull request CI validates impacted components (all components for shared changes).
+A component tag publishes this package to the repository's GitHub Release and GitHub Packages NuGet feed.
 NuGet.org publication is also automatic when trusted publishing
 is configured. See the repository's [plugin release procedure](../../RELEASES.md)
 for eligibility, permissions, and retry behavior.

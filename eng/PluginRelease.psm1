@@ -14,13 +14,18 @@ function Assert-PluginComponentIdentity {
 function Get-PluginRegistry {
     $path = Join-Path (Split-Path $PSScriptRoot -Parent) 'eng\plugins.json'
     $registry = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
-    if ($registry.schemaVersion -ne 1 -or @($registry.plugins).Count -ne 4) {
+    if ($registry.schemaVersion -ne 1 -or @($registry.plugins).Count -eq 0) {
         throw "Unsupported or incomplete plugin registry: $path"
     }
 
     $keys = @($registry.plugins | ForEach-Object key)
     if (@($keys | Select-Object -Unique).Count -ne $keys.Count) {
         throw 'Plugin registry contains duplicate keys.'
+    }
+    $prefixes = @($registry.plugins | ForEach-Object tagPrefix)
+    if (@($prefixes | Select-Object -Unique).Count -ne $prefixes.Count -or
+        @($prefixes | Where-Object { $_ -cnotmatch '^[a-z0-9]+(?:-[a-z0-9]+)*$' }).Count -gt 0) {
+        throw 'Plugin registry tag prefixes must be unique lowercase tag components.'
     }
     foreach ($plugin in $registry.plugins) {
         Assert-PluginComponentIdentity $plugin
@@ -258,4 +263,26 @@ function Resolve-PluginSelection {
     return @($selected.ToArray())
 }
 
-Export-ModuleMember -Function Assert-PluginComponentIdentity, Assert-ReleaseSourceCheckout, Assert-ReleaseWorkflowContext, Compare-PluginSemVer, Get-PluginChangelogSection, Get-PluginRegistry, Get-PluginVersion, Get-PluginVersionBumpErrors, Get-PluginVersionedChanges, Resolve-PluginSelection, Test-PluginSemVer
+function Get-ImpactedPlugins {
+    param([Parameter(Mandatory)][AllowEmptyCollection()][string[]] $ChangedPaths)
+
+    $registry = @(Get-PluginRegistry)
+    $selected = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($path in $ChangedPaths) {
+        $normalized = $path.Replace('\', '/')
+        $component = @($registry | Where-Object { $normalized.StartsWith("plugins/$($_.key)/", [StringComparison]::Ordinal) })
+        if ($component.Count -eq 1) {
+            $null = $selected.Add($component[0].key)
+        }
+        elseif ($normalized -cmatch '^(README|CONTRIBUTING|RELEASES)\.md$|^\.github/skills/|^docs/') {
+            continue
+        }
+        else {
+            # Unknown paths are shared until explicitly classified, never silently skipped.
+            return @($registry | ForEach-Object key)
+        }
+    }
+    return @($registry | Where-Object { $selected.Contains($_.key) } | ForEach-Object key)
+}
+
+Export-ModuleMember -Function Assert-PluginComponentIdentity, Assert-ReleaseSourceCheckout, Assert-ReleaseWorkflowContext, Compare-PluginSemVer, Get-ImpactedPlugins, Get-PluginChangelogSection, Get-PluginRegistry, Get-PluginVersion, Get-PluginVersionBumpErrors, Get-PluginVersionedChanges, Resolve-PluginSelection, Test-PluginSemVer
