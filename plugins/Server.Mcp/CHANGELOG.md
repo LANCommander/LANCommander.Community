@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.4
+
+- Build-only maintenance: inherit shared compiler, package and version defaults
+  from `plugins/Directory.Build.props` and derive the assembly, root namespace
+  and package ID from the project filename. Package ID, assembly name, runtime
+  plugin ID and host compatibility are unchanged.
+
 ## 0.2.3
 
 - Link package/project metadata to the transferred

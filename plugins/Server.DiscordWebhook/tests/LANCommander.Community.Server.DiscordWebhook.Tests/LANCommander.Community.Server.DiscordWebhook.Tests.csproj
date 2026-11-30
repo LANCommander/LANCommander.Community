@@ -1,8 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <RootNamespace>LANCommander.Community.Server.DiscordWebhook.Tests</RootNamespace>
-    <AssemblyName>LANCommander.Community.Server.DiscordWebhook.Tests</AssemblyName>
-    <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>

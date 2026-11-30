@@ -30,7 +30,7 @@ and retry guarantees. Do not copy its changing component table here.
 5. **Stop before creating or pushing a release tag unless the user explicitly
    authorizes that exact tag push.** A tag starts the public GitHub Release
    workflow and automatically publishes eligible plugin packages to GitHub
-   Packages, plus NuGet.org if the repository secret `NUGET_API_KEY` exists.
+   Packages, plus NuGet.org via trusted publishing (environment `release`) if the repository variable `NUGET_USER` is set.
    Documentation or source-edit authorization is not publication
    authorization.
 6. Launcher.MQTT now builds a real NuGet payload, declares the launcher-specific

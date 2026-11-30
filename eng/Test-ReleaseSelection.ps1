@@ -16,15 +16,15 @@ function Assert-Fails {
 
 $single = @(Resolve-PluginSelection -Plugins @('Server.Mcp'))
 Assert-Equal 'Server.Mcp' $single[0].key 'Single-component selection'
-Assert-Equal '0.2.3' $single[0].version 'Single-component version'
+Assert-Equal '0.2.4' $single[0].version 'Single-component version'
 
-$tag = @(Resolve-PluginSelection -Tag 'launcher-mqtt-v0.2.2')
+$tag = @(Resolve-PluginSelection -Tag 'launcher-mqtt-v0.2.3')
 Assert-Equal 'Launcher.MQTT' $tag[0].key 'Component-tag selection'
-Assert-Equal '0.2.2' $tag[0].version 'Component-tag SemVer'
+Assert-Equal '0.2.3' $tag[0].version 'Component-tag SemVer'
 
-$quake = @(Resolve-PluginSelection -Tag 'server-quake3-v0.1.0-beta.2')
+$quake = @(Resolve-PluginSelection -Tag 'server-quake3-v0.1.0-beta.3')
 Assert-Equal 'Server.Quake3' $quake[0].key 'Quake component-tag selection'
-Assert-Equal '0.1.0-beta.2' $quake[0].version 'Quake independent prerelease'
+Assert-Equal '0.1.0-beta.3' $quake[0].version 'Quake independent prerelease'
 Assert-Equal 5 @(Get-PluginRegistry).Count 'Complete component registry'
 $discord = @(Resolve-PluginSelection -Tag 'server-discordwebhook-v0.1.0-beta.1')
 Assert-Equal 'Server.DiscordWebhook' $discord[0].key 'Discord independent component selection'
@@ -32,10 +32,10 @@ Assert-Equal '0.1.0-beta.1' $discord[0].version 'Discord prerelease version'
 
 $batch = @(Resolve-PluginSelection -Plugins @('Server.Mcp', 'Server.RecompCatalog', 'Launcher.MQTT'))
 Assert-Equal @('Server.Mcp', 'Server.RecompCatalog', 'Launcher.MQTT') @($batch | ForEach-Object key) 'Coordinated LC batch'
-Assert-Equal @('0.2.3', '0.4.4', '0.2.2') @($batch | ForEach-Object version) 'Independent batch versions'
+Assert-Equal @('0.2.4', '0.4.5', '0.2.3') @($batch | ForEach-Object version) 'Independent batch versions'
 
-$all = @(Resolve-PluginSelection -Plugins @('Server.Mcp', 'Server.RecompCatalog', 'Launcher.MQTT', 'Server.Quake3'))
-Assert-Equal @('0.2.3', '0.4.4', '0.2.2', '0.1.0-beta.2') @($all | ForEach-Object version) 'Four-component independent versions'
+$all = @(Resolve-PluginSelection -Plugins @('Server.Mcp', 'Server.RecompCatalog', 'Launcher.MQTT', 'Server.Quake3', 'Server.DiscordWebhook'))
+Assert-Equal @('0.2.4', '0.4.5', '0.2.3', '0.1.0-beta.3', '0.1.0-beta.1') @($all | ForEach-Object version) 'Five-component independent versions'
 $quakeMetadata = @(Get-PluginRegistry | Where-Object key -CEQ 'Server.Quake3')[0]
 Assert-Equal '2.2.0-beta.4' $quakeMetadata.minimumHostVersion 'Published Quake host API baseline'
 Assert-Equal '2.2.0-beta.4' $quakeMetadata.hostPackageVersion 'Quake package host baseline'
@@ -83,6 +83,44 @@ foreach ($version in @('01.2.3', '1.02.3', '1.2', '1.2.3-', '1.2.3-01', 'v1.2.3'
     if (Test-PluginSemVer $version) { throw "Invalid SemVer was accepted: $version" }
 }
 
+foreach ($case in @(
+    @('1.0.0', '0.9.9', 1), @('0.2.10', '0.2.9', 1), @('1.0.0', '1.0.0-rc.1', 1),
+    @('1.0.0-beta.2', '1.0.0-beta.10', -1), @('1.0.0-alpha', '1.0.0-alpha.1', -1),
+    @('1.0.0-1', '1.0.0-alpha', -1), @('1.0.0+build.2', '1.0.0+build.1', 0))) {
+    Assert-Equal $case[2] (Compare-PluginSemVer $case[0] $case[1]) "SemVer precedence $($case[0]) vs $($case[1])"
+}
+
+$changelog = "# Changelog`n`n## 0.3.0`n`n- New thing.`n`n## 0.2.0`n`n## 0.1.0`n`n- Old thing."
+Assert-Equal '- New thing.' (Get-PluginChangelogSection -Changelog $changelog -Version '0.3.0') 'Changelog section'
+Assert-Equal '' (Get-PluginChangelogSection -Changelog $changelog -Version '0.2.0') 'Empty changelog section'
+Assert-Equal $null (Get-PluginChangelogSection -Changelog $changelog -Version '0.4.0') 'Missing changelog section'
+
+$mcp = @(Get-PluginRegistry | Where-Object key -CEQ 'Server.Mcp')[0]
+$mcpSource = 'plugins/Server.Mcp/src/LANCommander.Community.Server.Mcp/Plugin.cs'
+Assert-Equal 0 @(Get-PluginVersionBumpErrors -Plugin $mcp -ChangedFiles @('README.md', 'plugins/Server.McpOther/x.cs') -BaseVersion '0.2.0' -HeadVersion '0.2.0' -Changelog '').Count 'Unchanged plugin needs no bump'
+Assert-Equal 0 @(Get-PluginVersionBumpErrors -Plugin $mcp -ChangedFiles @($mcpSource) -BaseVersion '0.2.0' -HeadVersion '0.3.0' -Changelog $changelog).Count 'Bumped plugin with changelog'
+Assert-Equal 0 @(Get-PluginVersionBumpErrors -Plugin $mcp -ChangedFiles @($mcpSource) -BaseVersion $null -HeadVersion '0.3.0' -Changelog $changelog).Count 'New plugin with changelog'
+Assert-Equal 1 @(Get-PluginVersionBumpErrors -Plugin $mcp -ChangedFiles @($mcpSource) -BaseVersion '0.3.0' -HeadVersion '0.3.0' -Changelog $changelog).Count 'Changed plugin without bump'
+Assert-Equal 1 @(Get-PluginVersionBumpErrors -Plugin $mcp -ChangedFiles @($mcpSource) -BaseVersion '0.3.0' -HeadVersion '0.2.0' -Changelog "## 0.2.0`n- x").Count 'Changed plugin with lower version'
+Assert-Equal 1 @(Get-PluginVersionBumpErrors -Plugin $mcp -ChangedFiles @($mcpSource) -BaseVersion '0.2.0' -HeadVersion '0.4.0' -Changelog $changelog).Count 'Bumped plugin without changelog section'
+Assert-Equal 1 @(Get-PluginVersionBumpErrors -Plugin $mcp -ChangedFiles @($mcpSource) -BaseVersion '0.1.0' -HeadVersion '0.2.0' -Changelog $changelog).Count 'Bumped plugin with empty changelog section'
+Assert-Equal 1 @(Get-PluginVersionBumpErrors -Plugin $mcp -ChangedFiles @($mcpSource) -BaseVersion '0.2.0' -HeadVersion '0.3.0' -Changelog $null).Count 'Bumped plugin with missing changelog'
+Assert-Equal 2 @(Get-PluginVersionBumpErrors -Plugin $mcp -ChangedFiles @($mcpSource) -BaseVersion '0.2.0' -HeadVersion '0.2.0' -Changelog $null).Count 'Neither bump nor changelog'
+
+$exempt = @(
+    'plugins/Server.Mcp/README.md', 'plugins/Server.Mcp/CHANGELOG.MD', 'plugins/Server.Mcp/docs/guide.md',
+    'plugins/Server.Mcp/tests/setup.test.mjs',
+    'plugins/Server.Mcp/tests/LANCommander.Community.Server.Mcp.Tests/ToolTests.cs',
+    'plugins/Server.Mcp/LANCommander.Community.Server.Mcp.Host.Tests/Fixtures/a.json')
+Assert-Equal 0 @(Get-PluginVersionedChanges -Plugin $mcp -ChangedFiles $exempt).Count 'Markdown and test changes are exempt'
+Assert-Equal 0 @(Get-PluginVersionBumpErrors -Plugin $mcp -ChangedFiles $exempt -BaseVersion '0.2.0' -HeadVersion '0.2.0' -Changelog $null).Count 'Exempt-only change needs no bump'
+$versioned = @(
+    $mcpSource, 'plugins/Server.Mcp/version.txt', 'plugins/Server.Mcp/eng/Test-Package.ps1',
+    'plugins/Server.Mcp/src/LANCommander.Community.Server.Mcp/Pages/setup.mjs',
+    'plugins/Server.Mcp/src/LANCommander.Community.Server.Mcp/TestsHelper.cs')
+Assert-Equal $versioned.Count @(Get-PluginVersionedChanges -Plugin $mcp -ChangedFiles $versioned).Count 'Non-test, non-markdown changes require a bump'
+Assert-Equal 1 @(Get-PluginVersionBumpErrors -Plugin $mcp -ChangedFiles @($exempt + $mcpSource) -BaseVersion '0.3.0' -HeadVersion '0.3.0' -Changelog $changelog).Count 'Mixed change still requires a bump'
+
 Assert-Fails { Resolve-PluginSelection -Plugins @('Server.Unknown') } 'Unknown component'
 Assert-Fails { Resolve-PluginSelection -Plugins @('Server.Mcp', 'Server.Mcp') } 'Duplicate component'
 Assert-Fails { Resolve-PluginSelection -Tag 'server-mcp-v0.2.0' } 'Tag/version mismatch'
@@ -90,5 +128,35 @@ Assert-Fails { Resolve-PluginSelection -Tag 'plugin-v0.2.1' } 'Unknown tag compo
 Assert-Fails { Resolve-PluginSelection -Tag 'server-mcp-v0.2.1-beta.01' } 'Malformed prerelease'
 Assert-Fails { Resolve-PluginSelection -Plugins @('Server.RecompCatalog') -Tag 'server-mcp-v0.2.1' } 'Conflicting tag and selection'
 Assert-Fails { Resolve-PluginSelection } 'Missing selection'
+
+$fixtureRoot = Join-Path ([IO.Path]::GetTempPath()) "plugin-registry-$([Guid]::NewGuid().ToString('N'))"
+New-Item -ItemType Directory -Path (Join-Path $fixtureRoot 'eng') | Out-Null
+try {
+    $modulePath = Join-Path $fixtureRoot 'eng/RegistryFixture.psm1'
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'PluginRelease.psm1') -Destination $modulePath
+    Import-Module $modulePath -Prefix Fixture -Force
+    $registry = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'plugins.json') -Raw | ConvertFrom-Json
+    $extra = $registry.plugins[0] | ConvertTo-Json -Depth 5 | ConvertFrom-Json
+    $extra.key = 'Server.Example'
+    $extra.tagPrefix = 'server-example'
+    $extra.project = 'plugins/Server.Example/LANCommander.Community.Server.Example/LANCommander.Community.Server.Example.csproj'
+    $extra.packageId = $extra.assemblyName = $extra.rootNamespace = 'LANCommander.Community.Server.Example'
+    $registry.plugins += $extra
+    $registry | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $fixtureRoot 'eng/plugins.json')
+    Assert-Equal (@(Get-PluginRegistry).Count + 1) @(Get-FixturePluginRegistry).Count 'Registry accepts a new canonical component without editing an allowlist'
+    $extra.tagPrefix = $registry.plugins[0].tagPrefix
+    $registry | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $fixtureRoot 'eng/plugins.json')
+    Assert-Fails { Get-FixturePluginRegistry } 'Registry rejects ambiguous tag prefixes'
+}
+finally {
+    Remove-Module RegistryFixture -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $fixtureRoot -Recurse -Force
+}
+
+Assert-Fails { & (Join-Path $PSScriptRoot 'Build-Plugin.ps1') -Plugin Server.Unknown } 'Build rejects unknown registry key'
+Assert-Fails { & (Join-Path $PSScriptRoot 'Validate-Plugin.ps1') -Plugin Server.Unknown } 'Validation rejects unknown registry key'
+Assert-Fails {
+    & (Join-Path $PSScriptRoot 'Test-NuGetPackage.ps1') -Plugin Server.Unknown -PackagePath missing.nupkg -ExpectedVersion 1.0.0
+} 'Package validation rejects unknown registry key'
 
 Write-Output 'Release selection tests passed.'

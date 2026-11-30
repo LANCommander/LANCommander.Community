@@ -19,6 +19,9 @@ The package and assembly identity is
 `io.github.lancommander.community.discordwebhook`. The independent initial
 version is **0.1.0-beta.1**, not a claim that it has been published.
 Package types are `LANCommander.Plugin` and `LANCommander.Plugin.Server`.
+Project filenames provide the SDK-default assembly, namespace and package
+identities. Shared `plugins/Directory.Build.props` reads this component's
+`version.txt` for both the installable project and its non-packable tests.
 Only the plugin DLL is bundled; host/framework dependencies are never bundled.
 No Discord SDK, bot account or bot token is required.
 
@@ -151,6 +154,7 @@ Requires .NET 10 SDK and PowerShell 7:
 dotnet test .\plugins\Server.DiscordWebhook\tests\LANCommander.Community.Server.DiscordWebhook.Tests\LANCommander.Community.Server.DiscordWebhook.Tests.csproj -c Release --nologo
 pwsh .\eng\Test-ReleaseSelection.ps1
 pwsh .\eng\Test-Repository.ps1
+pwsh .\eng\Validate-VersionBump.ps1 -BaseRef origin/main
 pwsh .\eng\Validate-Plugin.ps1 -Plugin Server.DiscordWebhook -OutputDirectory .\artifacts\validation-discord-new
 ```
 
@@ -161,9 +165,16 @@ handlers and synthetic credentials. These are not live LANCommander install,
 browser screenshots, real Discord delivery or live-host upgrade tests.
 
 CI and the independent registry/release selection include `Server.DiscordWebhook`.
+Registry-driven CI selects this component for its source/test changes and uploads
+its checked package, checksum and manifest as a short-lived PR artifact; shared
+changes conservatively select every component. See
+[PR packages](../../README.md#pull-request-packages) for download requirements.
 Future authorized tag format: `server-discordwebhook-v<version>`. See the child
 changelog and [repository release procedure](../../RELEASES.md). No release,
 package-feed publication or merge is performed by validation.
+NuGet.org publication follows the repository's OIDC trusted-publishing policy;
+its package allowlist must include `LANCommander.Community.Server.DiscordWebhook`
+before the first authorized release. No policy or feed is configured here.
 
 Discord references:
 [execute webhook](https://docs.discord.com/developers/resources/webhook#execute-webhook),

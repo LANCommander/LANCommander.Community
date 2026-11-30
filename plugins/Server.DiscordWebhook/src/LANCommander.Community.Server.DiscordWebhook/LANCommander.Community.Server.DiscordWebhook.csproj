@@ -1,10 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
   <PropertyGroup>
-    <RootNamespace>LANCommander.Community.Server.DiscordWebhook</RootNamespace>
-    <AssemblyName>LANCommander.Community.Server.DiscordWebhook</AssemblyName>
-    <PackageId>LANCommander.Community.Server.DiscordWebhook</PackageId>
     <IsPackable>true</IsPackable>
-    <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\..\version.txt').Trim())</Version>
     <Description>Administrator-managed Discord event notifications for LANCommander servers.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

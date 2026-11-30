@@ -9,5 +9,7 @@
   Expose delivery history, capacity warnings, secret failures and HTTP status.
 - Add offline payload, transport, persistence, retry, authorization, rendered UI,
   registration and extracted-package loader tests.
+- Use filename-derived project identities, shared independent version defaults,
+  registry-driven CI/release routing and checked PR package artifacts.
 - Document best-effort receipt, restart recovery, duplicate delivery, single-host
   storage and operational limits. Generic webhook management is unchanged.
