@@ -13,7 +13,7 @@ match that project name. The persistent plugin ID remains
 
 - LANCommander server **2.2.1 or later** with the server plugin framework.
 - .NET 10 SDK to build.
-- An MCP client supporting Streamable HTTP and an administrator's LANCommander bearer token.
+- An MCP client supporting Streamable HTTP and an administrator-owned LANCommander personal access token.
 
 The project references published `LANCommander.SDK` and
 `LANCommander.Server.Plugins` **2.2.1 NuGet packages**, not the LANCommander source tree.
@@ -35,7 +35,7 @@ via `McpTestContext`. Add tests for a new tool class to its corresponding test
 class using the same context.
 
 The selected package is written to the output directory as
-`LANCommander.Community.Server.Mcp.0.2.5.nupkg`. Upload it through the server's plugin
+`LANCommander.Community.Server.Mcp.0.3.0.nupkg`. Upload it through the server's plugin
 package installer, then restart LANCommander. The package declares
 `LANCommander.Plugin` and `LANCommander.Plugin.Server` and bundles its private
 dependencies and dependency manifest under `lib/net10.0`. Host-owned LANCommander
@@ -60,36 +60,37 @@ unchanged. Do not copy just the main DLL. Use either manual installation or the 
 installer, not both.
 
 The published `0.2.0`, `0.2.1` and `0.2.2` packages are historical and are not replaced
-by version `0.2.5`. See the repository's
+by version `0.3.0`. See the repository's
 [plugin release procedure](../../RELEASES.md) for the current tag, workflow,
 and publication behavior.
 
 ## Connect
 
-### Get a token from the plugin page
+### Create a personal access token
 
-Open **Settings > Integrations > MCP** (or `/Plugins/Mcp`) while signed in as an
-administrator. The page and its navigation entry are contributed by this plugin;
-no LANCommander changes or new authentication API are required.
+LANCommander 2.2 issues per-user **personal access tokens** (PATs). Open
+**Settings > Integrations > MCP** (or `/Plugins/Mcp`) as an administrator for
+the endpoint and step-by-step instructions, then:
 
-Enter an LC administrator username and password, acknowledge the refresh-token
-warning, and select **Generate access token**. The browser posts directly to the
-existing same-origin `/api/Auth/Login` endpoint, just like the PowerShell login
-example. Password authentication must be enabled. HTTPS is required except on
-localhost; credentials are never forwarded to another host or across redirects.
+1. Open LANCommander's **Profile > Access Tokens** page (`/Profile/AccessTokens`)
+   while signed in as the administrator who will own the token.
+2. Name the token, pick an expiration, choose **Specific plugins** and select
+   **Mcp**. This creates a token with the `plugin:Mcp` scope, which LANCommander
+   only accepts under `/api/Plugins/Mcp` (not other API endpoints or plugins).
+3. Copy the `lc_pat_...` secret immediately. LANCommander shows it once and stores
+   only a hash. Use it as the `Authorization: Bearer` value in your MCP client.
 
-The password is cleared after the request. The access token is masked and held
-only in page memory, never local/session storage. The refresh token is discarded.
-Use **Copy access token** or **Copy VS Code configuration with token**, then **Clear token**.
-Clearing or leaving the page does not revoke the token. The copied configuration
-uses the VS Code MCP format and contains the secret: do not commit it.
+LANCommander validates the token on every request: unknown, expired or revoked
+tokens and locked-out or unapproved owners are rejected, and the owner's current
+roles are re-read, so removing the administrator role takes effect immediately.
+Revoke a token from the same **Access Tokens** page. The plugin page never asks
+for a password, issues tokens or handles token secrets; it does not change the
+account's refresh token. Copied client configuration contains placeholders only:
+do not commit a real token.
 
-This is a temporary workaround until LC offers proper API tokens. Tokens expire,
-have all permissions of the account that logged in (not just MCP), and **generating
-one replaces that account's refresh token**, potentially preventing other clients
-from refreshing. Use administrator credentials even if the page itself is already
-open as an administrator; LC's login endpoint authenticates the entered account.
-
+A **Full API** (`api`) token or an administrator's login JWT is also accepted by
+LANCommander for this endpoint, but grants far more than MCP needs; prefer the
+`plugin:Mcp` scope.
 ### Client setup tabs
 
 The same page shows the MCP endpoint and copyable setup instructions in tabs for
@@ -97,7 +98,7 @@ the **GitHub Copilot app**, **Claude Code**, **Codex** and a **General** tab
 (transport and auth requirements, plus a VS Code `mcp.json` example). Examples
 never contain a real token: they use the `YOUR_LANCOMMANDER_TOKEN` placeholder or
 the `LANCOMMANDER_TOKEN` environment variable. The page makes no network requests
-other than the existing explicit token generation and clipboard actions.
+other than explicit clipboard actions.
 
 The endpoint is derived from the address LANCommander serves the page at,
 including its scheme, host, port and path base (subpath), so it matches what the
@@ -141,7 +142,7 @@ For clients using the VS Code MCP configuration format:
     {
       "id": "lancommander-token",
       "type": "promptString",
-      "description": "LANCommander administrator bearer token",
+      "description": "LANCommander personal access token (Mcp plugin)",
       "password": true
     }
   ],
@@ -157,12 +158,15 @@ For clients using the VS Code MCP configuration format:
 }
 ```
 
-Obtain a bearer token through LANCommander's existing authentication flow with
-an administrator account. This plugin does not issue tokens, implement OAuth
-discovery, or change the server's authentication settings. Browser cookies work
-only where the host accepts them; the supported remote-client setup is the bearer
-header above. Use HTTPS beyond a trusted local development connection, and never
-commit tokens to configuration files.
+Use an administrator-owned personal access token with the `plugin:Mcp` scope (see
+above). This plugin does not issue tokens, implement OAuth discovery, or change
+the server's authentication settings. A token whose scope does not include this
+plugin, or whose owner is not an administrator, receives HTTP 403. A missing,
+invalid, expired or revoked token is unauthenticated; depending on the host's
+challenge configuration this may be HTTP 401 or a redirect to the login page.
+Browser cookies work only where the host accepts them; the supported
+remote-client setup is the bearer header above. Use HTTPS beyond a trusted local
+development connection, and never commit tokens to configuration files.
 
 The server enforces the plugin's **administrator-only** policy on every MCP
 request, including initialization and discovery. Ordinary authenticated users
@@ -229,8 +233,7 @@ mock providers. They load the built plugin through LANCommander's isolated
 `PluginLoadContext`, then exercise the real HTTP MCP pipeline, browser origin
 guard and the same route-group authorization arrangement as LANCommander.
 No live catalog is modified.
-Run `node --test tests/setup.test.mjs` for the browser login helper's credential,
-same-origin, HTTPS, error-handling and clipboard checks.
+Run `node --test tests/setup.test.mjs` for the setup page's clipboard helper checks.
 
 The shared repository centralizes the LANCommander NuGet dependency baseline.
 Do not replace these NuGet references with project references: the published

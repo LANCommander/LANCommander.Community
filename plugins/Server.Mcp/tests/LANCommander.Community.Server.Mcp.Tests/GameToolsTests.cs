@@ -13,6 +13,15 @@ public sealed class GameToolsTests(McpPluginFixture fixture) : McpTestContext(fi
         services.AddScoped(_ => Games.Object);
 
     [Fact]
+    public async Task McpScopedPersonalAccessTokenCanCallTools()
+    {
+        Games.Setup(x => x.GetAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", "lc_pat_admin_mcp");
+        var content = ToolContent(await Call("list_games", new { }));
+        Assert.Equal(0, content.GetProperty("total").GetInt32());
+    }
+
+    [Fact]
     public async Task GameCrudUsesHostProviderAndPreservesFields()
     {
         var id = Guid.NewGuid();

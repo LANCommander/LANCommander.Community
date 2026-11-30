@@ -17,8 +17,8 @@
     <Flex Vertical Gap="Gap.Medium">
         <p>
             This plugin serves MCP over <strong>Streamable HTTP</strong> at <code>@Endpoint</code>.
-            Every request needs an LANCommander <strong>administrator</strong> bearer token in the
-            <code>Authorization</code> header. There is no OAuth, stdio or SSE transport.
+            Every request needs a LANCommander <strong>personal access token</strong> owned by an
+            <strong>administrator</strong> in the <code>Authorization</code> header. There is no OAuth, stdio or SSE transport.
         </p>
 
         <section aria-labelledby="mcp-address-heading">
@@ -54,7 +54,7 @@
                     break;
                 case McpEndpointReachability.InsecureRemote:
                     <Alert Warning Title="Unencrypted address">
-                        This address uses HTTP, so the administrator token is sent unencrypted.
+                        This address uses HTTP, so the access token is sent unencrypted.
                         Enable HTTPS in LANCommander or a reverse proxy before connecting over a network you do not fully trust.
                     </Alert>
                     break;
@@ -63,48 +63,40 @@
         </section>
 
         <section aria-labelledby="mcp-token-heading">
-            <h2 id="mcp-token-heading">2. Administrator access token</h2>
-            <Alert Warning Title="Temporary session-token workaround">
-                This uses LC's normal password login, not a permanent or MCP-scoped API key.
-                Generating a token replaces this account's refresh token and can prevent other clients
-                from refreshing their sessions. Use an administrator account. Password login must be enabled.
-                Use HTTPS and keep MCP client approval enabled for mutations.
+            <h2 id="mcp-token-heading">2. Create a personal access token</h2>
+            <p>
+                MCP clients authenticate with a LANCommander <strong>personal access token</strong>, which you create in
+                LANCommander itself. This plugin never sees your password and does not issue or store tokens.
+            </p>
+            <ol>
+                <li>
+                    Signed in as the <strong>administrator</strong> the MCP client should act as, open
+                    <a href="@AccessTokensUrl" id="mcp-access-tokens-link">Profile &gt; Access Tokens</a>
+                    and select <strong>New Token</strong>.
+                </li>
+                <li>Name it after the client (for example <em>Claude Code</em>) and choose an expiration.</li>
+                <li>
+                    Under <strong>Access</strong>, choose <strong>Specific plugins</strong> and select
+                    <strong>@McpEndpoints.Route</strong>. The token is then limited to
+                    <code>@McpClientConfiguration.TokenScope</code> and only works on this MCP endpoint, not the rest of the API.
+                </li>
+                <li>
+                    Select <strong>Create Token</strong> and copy it straight away: LANCommander shows the token
+                    (starting <code>lc_pat_</code>) only once and stores only a hash of it.
+                </li>
+            </ol>
+            <Alert Info Title="How LANCommander enforces tokens">
+                A token acts as its owner and never grants more than the owner's account. LANCommander checks the owner's
+                roles, lockout and approval on every request, so revoking the token on the Access Tokens page or removing
+                the owner's administrator role takes effect immediately. This endpoint additionally requires the
+                administrator role. A <strong>Full API</strong> token also works but can call the entire API; prefer one
+                limited to <strong>@McpEndpoints.Route</strong>, and use one token per client so you can revoke them separately.
             </Alert>
-            <form @ref="_form" @onsubmit="GenerateAsync" @onsubmit:preventDefault>
-                <Flex Vertical Gap="Gap.Medium">
-                    <label>LC username <input name="username" autocomplete="username" required disabled="@_busy" /></label>
-                    <label>LC password <input name="password" type="password" autocomplete="current-password" required disabled="@_busy" /></label>
-                    <Checkbox @bind-Value="_acknowledged" Disabled="_busy">
-                        I understand this creates an administrator session and replaces this account's refresh token.
-                    </Checkbox>
-                    <Button Primary Submit Loading="_busy" Disabled="@(!_acknowledged)">Generate access token</Button>
-                </Flex>
-            </form>
-            @if (_error is not null)
-            {
-                <Alert Danger Title="MCP setup">@_error</Alert>
-            }
-            @if (_session is not null)
-            {
-                <Alert Info Title="Session token">
-                    Expires @_session.Expiration.ToUniversalTime().ToString("u").
-                    The refresh token is discarded. This page does not automatically renew tokens.
-                    Clear or leave this page when finished; clearing does not revoke the token.
-                </Alert>
-                <label>Access token
-                    <input type="password" value="@_session.AccessToken" readonly autocomplete="off" aria-label="Access token" />
-                </label>
-                <Flex Gap="Gap.Small">
-                    <Button OnClick="CopyTokenAsync">Copy access token</Button>
-                    <Button OnClick="CopyConfigurationAsync">Copy VS Code configuration with token</Button>
-                    <Button OnClick="Clear">Clear token</Button>
-                </Flex>
-                <p>Copied values contain your token. Keep them private and do not commit them.</p>
-            }
             <p>
                 The client examples below never contain your token. Replace <code>@McpClientConfiguration.TokenPlaceholder</code>
                 or set the <code>@McpClientConfiguration.TokenVariable</code> environment variable where noted.
-                Tokens expire; repeat this step and update the client when requests start returning HTTP 401.
+                Keep MCP client approval enabled for mutations, and never commit tokens to configuration files.
+                When a token expires or is revoked, create a new one and update the client.
             </p>
         </section>
 
@@ -200,7 +192,7 @@
                         <li>Transport: Streamable HTTP (stateless). No stdio, SSE or WebSocket transport.</li>
                         <li>URL: <code>@Endpoint</code></li>
                         <li>Header: <code>@McpClientConfiguration.AuthorizationHeader</code></li>
-                        <li>Authentication: LANCommander administrator bearer token. No OAuth discovery or anonymous access.</li>
+                        <li>Authentication: an administrator's LANCommander personal access token, ideally limited to <code>@McpClientConfiguration.TokenScope</code>. No OAuth discovery or anonymous access.</li>
                         <li>Browser-based clients must send an <code>Origin</code> matching LANCommander's own address.</li>
                     </ul>
                     <p>For example, VS Code reads <code>.vscode/mcp.json</code> and prompts for the token:</p>
@@ -217,13 +209,23 @@
         <section aria-labelledby="mcp-troubleshooting-heading">
             <h2 id="mcp-troubleshooting-heading">Troubleshooting</h2>
             <ul>
-                <li><strong>HTTP 401</strong>: the token is missing, mistyped or expired. Generate a new token and update the client.</li>
-                <li><strong>HTTP 403</strong>: the token belongs to a non-administrator, or a browser sent a different <code>Origin</code>.</li>
+                <li>
+                    <strong>HTTP 401 or a redirect to the login page</strong>: the token is missing, mistyped, expired or revoked,
+                    or its owner is locked out or awaiting approval. Create a new token and update the client.
+                </li>
+                <li>
+                    <strong>HTTP 403</strong>: the token is limited to other plugins (LANCommander replies that it is not valid
+                    for this resource), its owner is not an administrator, or a browser sent a different <code>Origin</code>.
+                </li>
                 <li><strong>HTTP 404</strong>: check the address and subpath, and that the plugin is installed and LANCommander was restarted.</li>
                 <li><strong>Connection or certificate errors</strong>: the client machine must reach the address and trust its HTTPS certificate.</li>
             </ul>
         </section>
 
+        @if (_error is not null)
+        {
+            <Alert Danger Title="MCP setup">@_error</Alert>
+        }
         @if (_message is not null)
         {
             <p role="status">@_message</p>
@@ -232,11 +234,7 @@
 </PageContent>
 
 @code {
-    private ElementReference _form;
     private IJSObjectReference? _module;
-    private TokenResult? _session;
-    private bool _acknowledged;
-    private bool _busy;
     private string? _error;
     private string? _message;
     private string? _copiedLabel;
@@ -248,6 +246,10 @@
         McpClientConfiguration.TryCreateEndpoint(Navigation.BaseUri, out var endpoint, out _) ? endpoint : Navigation.BaseUri;
 
     private string Endpoint => _endpoint;
+
+    // The token page belongs to this LANCommander, so it uses the address this page was served from.
+    private string AccessTokensUrl =>
+        new Uri(new Uri(Navigation.BaseUri), McpClientConfiguration.AccessTokensPath).AbsoluteUri;
 
     protected override void OnInitialized()
     {
@@ -289,33 +291,6 @@
         _module ??= await JS.InvokeAsync<IJSObjectReference>("import",
             new Uri(new Uri(Navigation.BaseUri), "api/Plugins/Mcp/setup.mjs").AbsoluteUri);
 
-    private async Task GenerateAsync()
-    {
-        if (_busy || !_acknowledged)
-            return;
-        Clear();
-        _busy = true;
-        try
-        {
-            var module = await ModuleAsync();
-            _session = await module.InvokeAsync<TokenResult>("login", _form, Navigation.BaseUri);
-        }
-        catch (JSException)
-        {
-            _error = "Could not generate a token. Check your credentials, HTTPS, and that password login is enabled. No token was saved.";
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
-
-    private Task CopyTokenAsync() => CopyAsync(_session!.AccessToken, "access token");
-
-    private Task CopyConfigurationAsync() => CopyAsync(
-        McpClientConfiguration.VsCodeConfigurationWithToken(Endpoint, _session!.AccessToken),
-        "VS Code configuration with token");
-
     private async Task CopyAsync(string value, string label)
     {
         _error = null;
@@ -334,23 +309,12 @@
         }
     }
 
-    private void Clear()
-    {
-        _session = null;
-        _error = null;
-        _message = null;
-        _copiedLabel = null;
-    }
-
     public async ValueTask DisposeAsync()
     {
-        Clear();
         if (_module is not null)
         {
             try { await _module.DisposeAsync(); }
             catch (JSDisconnectedException) { }
         }
     }
-
-    public sealed record TokenResult(string AccessToken, DateTimeOffset Expiration);
 }

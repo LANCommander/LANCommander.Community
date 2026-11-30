@@ -31,6 +31,31 @@ public sealed class McpHttpTests(McpPluginFixture fixture) : McpTestContext(fixt
         Assert.Equal(HttpStatusCode.MethodNotAllowed, get.StatusCode);
     }
 
+    [Theory]
+    [InlineData("lc_pat_admin_mcp", HttpStatusCode.OK)]
+    [InlineData("lc_pat_admin_api", HttpStatusCode.OK)]
+    [InlineData("lc_pat_user_mcp", HttpStatusCode.Forbidden)]
+    [InlineData("lc_pat_admin_other", HttpStatusCode.Forbidden)]
+    [InlineData("lc_pat_revoked", HttpStatusCode.Unauthorized)]
+    public async Task PersonalAccessTokensFollowHostScopeAndAdministratorRules(string token, HttpStatusCode expected)
+    {
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        using var response = await Client.PostAsJsonAsync("/api/Plugins/Mcp", new
+        {
+            jsonrpc = "2.0",
+            id = 1,
+            method = "initialize",
+            @params = new
+            {
+                protocolVersion = "2025-03-26",
+                capabilities = new { },
+                clientInfo = new { name = "integration-test", version = "1.0" }
+            }
+        });
+        Assert.Equal(expected, response.StatusCode);
+    }
+
+
     [Fact]
     public async Task DiscoveryExposesExpectedToolsAndSafetyAnnotations()
     {
@@ -110,7 +135,9 @@ public sealed class McpHttpTests(McpPluginFixture fixture) : McpTestContext(fixt
         if (expected == HttpStatusCode.OK)
         {
             Assert.Equal("text/javascript", response.Content.Headers.ContentType?.MediaType);
-            Assert.Contains("api/Auth/Login", await response.Content.ReadAsStringAsync());
+            var module = await response.Content.ReadAsStringAsync();
+            Assert.Contains("export async function copy", module);
+            Assert.DoesNotContain("api/Auth/Login", module);
         }
     }
 
@@ -147,9 +174,21 @@ public sealed class McpHttpTests(McpPluginFixture fixture) : McpTestContext(fixt
 internal sealed class TestAuthHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
+    // Mirrors LANCommander 2.2's PersonalAccessTokenAuthenticationHandler: lc_pat_ tokens carry the
+    // owner's current roles plus scope claims, and a live token used outside its scopes fails.
+    private static readonly Dictionary<string, (bool Administrator, string Scopes)> PersonalAccessTokens = new()
+    {
+        ["lc_pat_admin_mcp"] = (true, "plugin:Mcp"),
+        ["lc_pat_admin_api"] = (true, "api"),
+        ["lc_pat_admin_other"] = (true, "plugin:McpAdmin"),
+        ["lc_pat_user_mcp"] = (false, "plugin:Mcp"),
+    };
+
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         var token = Request.Headers.Authorization.ToString();
+        if (token.StartsWith("Bearer lc_pat_", StringComparison.Ordinal))
+            return Task.FromResult(AuthenticatePersonalAccessToken(token["Bearer ".Length..]));
         if (token is not ("Bearer admin" or "Bearer user"))
             return Task.FromResult(AuthenticateResult.NoResult());
         var claims = new List<Claim> { new(ClaimTypes.Name, "test") };
@@ -158,4 +197,22 @@ internal sealed class TestAuthHandler(IOptionsMonitor<AuthenticationSchemeOption
         return Task.FromResult(AuthenticateResult.Success(
             new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name)), Scheme.Name)));
     }
+
+    private AuthenticateResult AuthenticatePersonalAccessToken(string secret)
+    {
+        if (!PersonalAccessTokens.TryGetValue(secret, out var token))
+            return AuthenticateResult.Fail("The personal access token is invalid or has expired.");
+        var scopes = token.Scopes.Split(' ');
+        if (!scopes.Contains("api") && !scopes.Any(scope => scope.StartsWith("plugin:", StringComparison.Ordinal)
+                && Request.Path.StartsWithSegments("/api/Plugins/" + scope["plugin:".Length..], StringComparison.OrdinalIgnoreCase)))
+            return AuthenticateResult.Fail(new TokenScopeException());
+        var claims = new List<Claim> { new(ClaimTypes.Name, "token-owner"), new("lc:pat", Guid.NewGuid().ToString()) };
+        if (token.Administrator)
+            claims.Add(new(ClaimTypes.Role, "Administrator"));
+        claims.AddRange(scopes.Select(scope => new Claim("scope", scope)));
+        return AuthenticateResult.Success(new AuthenticationTicket(
+            new ClaimsPrincipal(new ClaimsIdentity(claims, "PersonalAccessToken")), Scheme.Name));
+    }
 }
+
+internal sealed class TokenScopeException() : Exception("The personal access token is not valid for this resource.");

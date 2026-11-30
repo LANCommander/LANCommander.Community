@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+
+- Authenticate MCP clients with LANCommander 2.2 personal access tokens. The setup
+  page now links to **Profile > Access Tokens** and explains creating an
+  administrator-owned token scoped to the Mcp plugin (`plugin:Mcp`), which the
+  host validates, scopes and lets you revoke.
+- Remove the temporary password-based token workaround: the page no longer
+  collects credentials, calls `/api/Auth/Login`, replaces the account's refresh
+  token, or holds/copies token secrets.
+
 ## 0.2.6
 
 - Refactored the MCP class structure so that we group tools by the area of LANCommander they are for.
