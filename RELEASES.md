@@ -37,9 +37,9 @@ directories/projects (`test/`, `tests/`, `*.Tests/`) are exempt.
 
 ### Package identity normalization
 
-The next RecompCatalog release is 0.4.4 under
-`LANCommander.Community.Server.RecompCatalog`; the next MQTT release is 0.2.2
-under `LANCommander.Community.Launcher.MQTT`. The published
+RecompCatalog 0.4.4 and later use
+`LANCommander.Community.Server.RecompCatalog`; MQTT 0.2.2 and later use
+`LANCommander.Community.Launcher.MQTT`. The published
 `LANCommander.Community.Server.RecompCatalog.Plugin` 0.4.2/0.4.3 packages and
 `LANCommander.Community.Launcher.MQTT.Plugin` 0.2.1 package (plus the 0.2.0 ZIP)
 remain immutable, including their tags/assets. These are **new feed identities**,
@@ -57,9 +57,9 @@ to `LANCommander/LANCommander.Community`; old package ownership/feed visibility
 is not assumed to transfer or redirect. Nothing here republishes or deletes an
 old package, configures a feed, or authorizes a release.
 
-MCP 0.2.3 and Quake3 0.1.0-beta.2 retain their existing canonical package IDs
-and normal same-ID upgrade paths. Their versions advance only because the
-canonical repository metadata changes; published MCP 0.2.2 and Quake3
+MCP 0.2.3+ and Quake3 0.1.0-beta.2+ retain their existing canonical package IDs
+and normal same-ID upgrade paths. Their versions first advanced because the
+canonical repository metadata changed; published MCP 0.2.2 and Quake3
 0.1.0-beta.1 must not be rebuilt and republished with that change.
 
 All current components target LANCommander `2.2.0-beta.4`. Server components
