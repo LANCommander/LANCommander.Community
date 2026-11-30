@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.4
+
+- Build against the immutable LANCommander v2.2.1 source and require exactly
+  host 2.2.1 in the launcher installer and loader.
+- Preserve plugin identity, Data settings/journals, MQTT topics and HA entity IDs.
+
 ## 0.2.3
 
 - Build-only maintenance: inherit shared compiler, package and version defaults

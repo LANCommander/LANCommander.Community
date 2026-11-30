@@ -10,7 +10,7 @@ and `homeassistant.json` configuration identity remain unchanged. Version 0.2.2
 removes `.Plugin` from the package/project/assembly identity. The published
 `.Plugin` 0.2.1 NuGet and 0.2.0 ZIP releases and tags remain unchanged.
 
-## Current version (0.2.2)
+## Current version (0.2.4)
 
 Open **Launcher settings > Home Assistant MQTT** to configure broker address/port,
 username, masked password, optional TLS, stable client ID and topic prefix.
@@ -43,7 +43,7 @@ rejects new requests rather than evicting valid IDs. Accepted is not completed;
 install success requires terminal queue status and an installed record/manifest.
 Launch completion means the normal LC run returned, not an exit-code verdict.
 
-The source-pinned adapter and MQTT transport are now implemented as well. The host adapter builds against the exact `v2.2.0-beta.4` source tree, starts only in the GUI launcher, and keeps a fresh service scope alive for the full `GameService.Run` task. It launches only one unambiguous `ActionType.Primary` action for an allowlisted, already-installed game. The adapter retains verified source project references for its launcher service contracts and host-loader tests.
+The source-pinned adapter and MQTT transport are now implemented as well. The host adapter builds against the exact `v2.2.1` source tree, starts only in the GUI launcher, and keeps a fresh service scope alive for the full `GameService.Run` task. It launches only one unambiguous `ActionType.Primary` action for an allowlisted, already-installed game. The adapter retains verified source project references for its launcher service contracts and host-loader tests.
 
 The MQTT client uses authenticated MQTT 5, clean sessions, non-retained commands/results,
 retained discovery/state and last will, bounded ingress and reconnect/HA-birth replay.
@@ -108,13 +108,14 @@ are supplementary, not the installer contract. Build and validate locally:
 pwsh .\eng\Validate-Plugin.ps1 -Plugin Launcher.MQTT -OutputDirectory "C:\path\to\new-artifact-folder"
 ```
 
-Use LANCommander **2.2.0-beta.4**'s Launcher plugin manager to install the local
+Use LANCommander **2.2.1**'s Launcher plugin manager to install the local
 `.nupkg`, or find this package in a configured feed after a maintainer release.
 Installation is staged until restart. Releases use GitHub Packages automatically;
 NuGet.org is used only if trusted publishing is configured for the release workflow.
 Feed visibility/authentication is configured by the user/maintainer, not this
 plugin. The existing 0.2.0 ZIP is immutable and is not retroactively published
-as NuGet. Versions 0.2.1 and 0.2.2 use the beta.4 host baseline.
+as NuGet. Versions 0.2.1 through 0.2.3 use the beta.4 host baseline;
+0.2.4 requires exactly LANCommander 2.2.1. Upgrade the host before this plugin.
 
 **Replacing the old identity requires a stopped-host data transfer.**
 `LANCommander.Community.Launcher.MQTT.Plugin` 0.2.1 was already published.
@@ -166,7 +167,7 @@ whole archive, `lib` wrapper, or any host DLLs into `Plugins`.
 1. Install through the Launcher plugin manager (see above and the [test guide](examples/TEST-GUIDE.md)), restart the GUI and configure it in Launcher settings. Alternatively copy `src\LANCommander.Community.Launcher.MQTT\homeassistant.example.json` to the plugin's `Data/homeassistant.json` and fill it in locally. `ExposureMode` is `"selected"` (default; `Favorites` is the UUID/title allowlist, now unlimited) or `"all"` (the authenticated visible library). An empty selection safely exposes no games.
 2. Set `UseTls` to `false` for plaintext MQTT (usually port `1883`), or `true` for TLS (usually port `8883`). Use the port configured on your broker; it is not changed automatically. Certificate errors are ignored when TLS is enabled. Existing configurations must add `BrokerUsername` and `BrokerPassword`; no Credential Manager entry is read.
 3. Use the repository validation command to materialize the pinned LANCommander
-   `v2.2.0-beta.4` source commit and run the core/loader/template tests:
+   `v2.2.1` source commit and run the core/loader/template tests:
 
    ```powershell
    pwsh .\eng\Validate-Plugin.ps1 -Plugin Launcher.MQTT -OutputDirectory "C:\path\to\new-artifact-folder"
@@ -204,12 +205,12 @@ and `command/install_selected` require matching actions and an empty UUID
 `00000000-0000-0000-0000-000000000000`. All use the same request ID/time envelope.
 Selected-action results contain the resolved UUID. Do not retain any command.
 
-To repeat package discovery, installation, Data-preserving update and beta.4
+To repeat package discovery, installation, Data-preserving update and 2.2.1
 host-loader checks against the actual artifact:
 
 ```powershell
 $env:LANCOMMANDER_SOURCE_ROOT = "C:\path\to\LANCommander"
-pwsh .\eng\Test-LauncherPackage.ps1 -PackagePath "C:\path\to\LANCommander.Community.Launcher.MQTT.0.2.2.nupkg" -ExpectedVersion 0.2.2
+pwsh .\eng\Test-LauncherPackage.ps1 -PackagePath "C:\path\to\LANCommander.Community.Launcher.MQTT.0.2.4.nupkg" -ExpectedVersion 0.2.4
 ```
 
 To render the discovery template exported by the **actual packaged assembly** and
@@ -218,7 +219,7 @@ packages in `tests\ha-template-requirements.txt`):
 
 ```powershell
 $env:LANCOMMANDER_HA_TEMPLATE_EXPORT = Join-Path $env:TEMP "lancommander-ha-discovery.json"
-pwsh .\eng\Test-LauncherPackage.ps1 -PackagePath "C:\path\to\LANCommander.Community.Launcher.MQTT.0.2.2.nupkg" -ExpectedVersion 0.2.2
+pwsh .\eng\Test-LauncherPackage.ps1 -PackagePath "C:\path\to\LANCommander.Community.Launcher.MQTT.0.2.4.nupkg" -ExpectedVersion 0.2.4
 python plugins\Launcher.MQTT\tools\Test-HaTemplates.py "$env:LANCOMMANDER_HA_TEMPLATE_EXPORT" --script plugins\Launcher.MQTT\examples\home-assistant-launch-game.yaml
 ```
 
@@ -229,15 +230,15 @@ replace a manual button press on a running Home Assistant installation.
 
 ### Verified package contracts
 
-The released beta.4 source at
-[`675befe`](https://github.com/LANCommander/LANCommander/commit/675befe0673c03aded2b45995694661ce454ba95)
+The released 2.2.1 source at
+[`629dc91`](https://github.com/LANCommander/LANCommander/commit/629dc91b445b9d54525d42c044f850f64d85eda4)
 supports launcher NuGet installation and is the verified build/load baseline.
 The package reader selects `lib/<framework>`, inspects one assembly attribute
 for launcher host/version compatibility and installs the assembly-named folder.
 The staging updater retains only `Data`:
-[`PluginPackageReader`](https://github.com/LANCommander/LANCommander/blob/675befe0673c03aded2b45995694661ce454ba95/LANCommander.PluginManagement/PluginPackageReader.cs),
-[`PluginStaging`](https://github.com/LANCommander/LANCommander/blob/675befe0673c03aded2b45995694661ce454ba95/LANCommander.PluginManagement/PluginStaging.cs),
-[`LauncherPluginService`](https://github.com/LANCommander/LANCommander/blob/675befe0673c03aded2b45995694661ce454ba95/LANCommander.Launcher.Services/Plugins/LauncherPluginService.cs).
+[`PluginPackageReader`](https://github.com/LANCommander/LANCommander/blob/629dc91b445b9d54525d42c044f850f64d85eda4/LANCommander.PluginManagement/PluginPackageReader.cs),
+[`PluginStaging`](https://github.com/LANCommander/LANCommander/blob/629dc91b445b9d54525d42c044f850f64d85eda4/LANCommander.PluginManagement/PluginStaging.cs),
+[`LauncherPluginService`](https://github.com/LANCommander/LANCommander/blob/629dc91b445b9d54525d42c044f850f64d85eda4/LANCommander.Launcher.Services/Plugins/LauncherPluginService.cs).
 The service/package-management host projects are not published as usable
-NuGet dependencies, so source pinning remains necessary. The exact beta.4
+NuGet dependencies, so source pinning remains necessary. The exact 2.2.1
 minimum/maximum range excludes older and newer hosts until separately verified.

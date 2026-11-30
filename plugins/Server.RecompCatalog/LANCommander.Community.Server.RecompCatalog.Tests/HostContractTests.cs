@@ -78,7 +78,7 @@ public class HostContractTests
         var plugin = typeof(RecompCatalogPlugin).Assembly.GetCustomAttribute<LANCommanderPluginAttribute>();
 
         Assert.NotNull(plugin);
-        Assert.Equal("2.2.0-beta.4", plugin.MinHostVersion);
+        Assert.Equal("2.2.1", plugin.MinHostVersion);
         Assert.Equal(PluginHost.Server, plugin.Hosts);
     }
 
