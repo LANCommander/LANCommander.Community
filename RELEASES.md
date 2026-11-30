@@ -15,12 +15,19 @@ project and test paths, package identities, artifact formats, feed eligibility,
 and host compatibility metadata. Keep it consistent with project/package
 metadata when changing a component.
 
+The tag workflow uses a generic `*-v*` trigger and resolves the exact component
+through this registry before invoking one shared release job. Unknown tag
+prefixes fail planning; they cannot publish. Per-component concurrency is
+enforced by the reusable workflow. Release promotion, feed verification and
+original-artifact recovery still use the same checked bytes without rebuilding.
+
 | Component key | Version file | Changelog | Tag format | GitHub Release asset | NuGet feeds |
 | --- | --- | --- | --- | --- | --- |
-| `Server.Mcp` | `plugins/Server.Mcp/version.txt` | `plugins/Server.Mcp/CHANGELOG.md` | `server-mcp-v<version>` | `LANCommander.Community.Server.Mcp.<version>.nupkg` | GitHub Packages; NuGet.org if `NUGET_API_KEY` is set |
-| `Server.RecompCatalog` | `plugins/Server.RecompCatalog/version.txt` | `plugins/Server.RecompCatalog/CHANGELOG.md` | `server-recompcatalog-v<version>` | `LANCommander.Community.Server.RecompCatalog.<version>.nupkg` | GitHub Packages; NuGet.org if `NUGET_API_KEY` is set |
-| `Server.Quake3` | `plugins/Server.Quake3/version.txt` | `plugins/Server.Quake3/CHANGELOG.md` | `server-quake3-v<version>` | `LANCommander.Community.Server.Quake3.<version>.nupkg` | GitHub Packages; NuGet.org if `NUGET_API_KEY` is set |
-| `Launcher.MQTT` | `plugins/Launcher.MQTT/version.txt` | `plugins/Launcher.MQTT/CHANGELOG.md` | `launcher-mqtt-v<version>` | `LANCommander.Community.Launcher.MQTT.<version>.nupkg` | GitHub Packages; NuGet.org if `NUGET_API_KEY` is set |
+| `Server.Mcp` | `plugins/Server.Mcp/version.txt` | `plugins/Server.Mcp/CHANGELOG.md` | `server-mcp-v<version>` | `LANCommander.Community.Server.Mcp.<version>.nupkg` | GitHub Packages; NuGet.org if trusted publishing is configured |
+| `Server.RecompCatalog` | `plugins/Server.RecompCatalog/version.txt` | `plugins/Server.RecompCatalog/CHANGELOG.md` | `server-recompcatalog-v<version>` | `LANCommander.Community.Server.RecompCatalog.<version>.nupkg` | GitHub Packages; NuGet.org if trusted publishing is configured |
+| `Server.Quake3` | `plugins/Server.Quake3/version.txt` | `plugins/Server.Quake3/CHANGELOG.md` | `server-quake3-v<version>` | `LANCommander.Community.Server.Quake3.<version>.nupkg` | GitHub Packages; NuGet.org if trusted publishing is configured |
+| `Launcher.MQTT` | `plugins/Launcher.MQTT/version.txt` | `plugins/Launcher.MQTT/CHANGELOG.md` | `launcher-mqtt-v<version>` | `LANCommander.Community.Launcher.MQTT.<version>.nupkg` | GitHub Packages; NuGet.org if trusted publishing is configured |
+| `Server.DiscordWebhook` | `plugins/Server.DiscordWebhook/version.txt` | `plugins/Server.DiscordWebhook/CHANGELOG.md` | `server-discordwebhook-v<version>` | `LANCommander.Community.Server.DiscordWebhook.<version>.nupkg` | GitHub Packages; NuGet.org if trusted publishing is configured |
 
 Use complete SemVer in `version.txt`, including prerelease identifiers when
 applicable. The tag must contain that exact version, and the changelog must
@@ -29,11 +36,17 @@ replace a published release asset; choose a new version and matching changelog
 entry for subsequent changes. Values in the files alone do not mean a version
 has been published.
 
+Pull-request CI (`version-bump` job, `eng/Validate-VersionBump.ps1`) fails when
+any file under a component's directory changed relative to the PR base but
+its `version.txt` is not higher than the base version, or its changelog lacks
+a non-empty section for the new version. Markdown files and test
+directories/projects (`test/`, `tests/`, `*.Tests/`) are exempt.
+
 ### Package identity normalization
 
-The next RecompCatalog release is 0.4.4 under
-`LANCommander.Community.Server.RecompCatalog`; the next MQTT release is 0.2.2
-under `LANCommander.Community.Launcher.MQTT`. The published
+RecompCatalog 0.4.4 and later use
+`LANCommander.Community.Server.RecompCatalog`; MQTT 0.2.2 and later use
+`LANCommander.Community.Launcher.MQTT`. The published
 `LANCommander.Community.Server.RecompCatalog.Plugin` 0.4.2/0.4.3 packages and
 `LANCommander.Community.Launcher.MQTT.Plugin` 0.2.1 package (plus the 0.2.0 ZIP)
 remain immutable, including their tags/assets. These are **new feed identities**,
@@ -45,15 +58,15 @@ Never install both identities concurrently: their semantic plugin IDs stay
 unchanged, as do configuration and persistent data/protocol IDs.
 
 After review/merge, release only the new versions through the normal tag gates.
-Scope any NuGet.org key to the new canonical IDs in the table; maintainers must
+Scope the NuGet.org trusted publishing policy to the new canonical IDs in the table; maintainers must
 check availability/access for each new feed identity. The repository has moved
 to `LANCommander/LANCommander.Community`; old package ownership/feed visibility
 is not assumed to transfer or redirect. Nothing here republishes or deletes an
 old package, configures a feed, or authorizes a release.
 
-MCP 0.2.3 and Quake3 0.1.0-beta.2 retain their existing canonical package IDs
-and normal same-ID upgrade paths. Their versions advance only because the
-canonical repository metadata changes; published MCP 0.2.2 and Quake3
+MCP 0.2.3+ and Quake3 0.1.0-beta.2+ retain their existing canonical package IDs
+and normal same-ID upgrade paths. Their versions first advanced because the
+canonical repository metadata changed; published MCP 0.2.2 and Quake3
 0.1.0-beta.1 must not be rebuilt and republished with that change.
 
 All current components target LANCommander `2.2.0-beta.4`. Server components
@@ -186,33 +199,60 @@ There is one release process: the component tag workflow creates the GitHub
 Release and publishes eligible `.nupkg` components to package feeds. There are
 no separate manual feed-dispatch workflows.
 
-`eng/plugins.json` explicitly identifies feed-eligible components. All four
+`eng/plugins.json` explicitly identifies feed-eligible components. All five
 `.nupkg` components publish to GitHub Packages on every successful
-component release. NuGet.org publication is automatically attempted for those
-same components only when the repository Actions secret `NUGET_API_KEY` is
+component release. NuGet.org publication uses
+[trusted publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing)
+(GitHub OIDC; no long-lived API key) and is automatically attempted for those
+same components only when the repository Actions variable `NUGET_USER` is
 non-empty. If it is absent, the workflow reports the intentional skip; it
-does not fail the GitHub Release or the GitHub Packages job. An explicitly
-configured key that is invalid or a failed push causes the NuGet.org job to
-fail visibly. Launcher.MQTT 0.2.1 and later use the same flow as server packages;
-the existing 0.2.0 ZIP release remains unchanged and is not retroactively
-converted or sent to feeds.
+does not fail the GitHub Release or the GitHub Packages job. A missing or
+mismatched trusted publishing policy, or a failed push, causes the NuGet.org
+job to fail visibly. Launcher.MQTT 0.2.1 and later use the same flow as server
+packages; the existing 0.2.0 ZIP release remains unchanged and is not
+retroactively converted or sent to feeds.
 
-To enable NuGet.org for future tag releases, a repository maintainer should
-create a NuGet.org API key scoped to push new versions of only these package
-IDs, give it an expiry, and store it as the repository Actions secret named
-`NUGET_API_KEY`:
+The `publish-nuget-org` job in `release-plugin.yml` runs in the GitHub
+environment **`release`** with `id-token: write`. Immediately before pushing,
+`NuGet/login` exchanges the job's OIDC token for a single-use NuGet.org API
+key valid for one hour, which is passed only to `Publish-NuGetPackage.ps1`.
+No other job requests an OIDC token or uses the environment.
 
-- `LANCommander.Community.Server.Mcp`
-- `LANCommander.Community.Server.RecompCatalog`
-- `LANCommander.Community.Server.Quake3`
-- `LANCommander.Community.Launcher.MQTT`
+To enable NuGet.org for future tag releases, a maintainer should:
 
-Do not use a personal account-wide key or commit the secret. No API key,
-NuGet.org account, trusted publisher, or external service is configured by
-this change. The workflow checks secret presence in a minimal step that emits
-only a boolean; the key value is not logged or included in job outputs. It is
-otherwise supplied only to the NuGet.org publisher step. No separate
-environment or reviewer gate is required by this automatic release design.
+1. On nuget.org, as the owning organization, create **one** GitHub Actions
+   trusted publishing policy for the whole repository: owner `LANCommander`,
+   repository `LANCommander.Community`, workflow file `release-plugin.yml`
+   (the reusable workflow whose job pushes the package, not the tag-triggered
+   caller `release.yml`), environment `release`, limited to these package IDs.
+   Allow creating new packages so a component's first release under a new ID
+   can publish:
+   - `LANCommander.Community.Server.Mcp`
+   - `LANCommander.Community.Server.RecompCatalog`
+   - `LANCommander.Community.Server.Quake3`
+   - `LANCommander.Community.Launcher.MQTT`
+   - `LANCommander.Community.Server.DiscordWebhook`
+2. In GitHub, create the `release` environment. Its deployment branch/tag
+   policy must allow the component release tags (`server-*-v*`,
+   `launcher-*-v*`) and `main` (used by recovery dispatches); restricting it
+   to `main` alone blocks tag-triggered NuGet.org publication. Optional
+   required reviewers on this environment gate only the NuGet.org job.
+3. Set the repository Actions **variable** (not environment variable)
+   `NUGET_USER` to the nuget.org username of the person who **created** the
+   policy, not the owning organization's name and not an email address
+   (otherwise the token exchange fails with HTTP 401, "No matching trust
+   policy owned by user"). It must be repository- or organization-level
+   because the job that decides whether to publish does not run in the
+   environment.
+
+Do not create or store a long-lived NuGet.org API key. No nuget.org account,
+policy, GitHub environment, or variable is configured by this repository
+change. A policy or `NUGET_USER` mismatch fails the NuGet/login step before
+any push; fix the policy or variable rather than the workflow.
+
+The NuGet.org job succeeds as soon as NuGet.org accepts the push. It does not
+wait for NuGet.org validation, signing, and indexing (often several minutes),
+to avoid spending runner time; the package appears in search afterwards.
 
 GitHub Packages uses the repository-linked `GITHUB_TOKEN` and requires no PAT
 or extra secret. The reusable release workflow declares `packages: write` as a
@@ -220,14 +260,18 @@ maximum; callers pass that ceiling, while each job narrows its own token. Only
 the eligible GitHub Packages publisher job has `packages: write` (and
 `contents: read`); build/release jobs do not receive package-write access.
 The NuGet.org publisher has
-`contents: read` and receives the optional API key only for its push step. The
-GitHub Release job has `contents: write`.
+`contents: read` and `id-token: write`, runs in the `release` environment, and
+receives its temporary API key only for its push step. The GitHub Release job
+has `contents: write`. Callers in `release.yml` grant `id-token: write` as the
+ceiling for the reusable workflow.
 `RepositoryUrl` in the plugin packages points to
 `https://github.com/LANCommander/LANCommander.Community`, linking packages to
-the repository. After a first authorized GitHub Packages publication,
-maintainers should review package visibility and repository access settings;
-new packages may default to private, and public distribution must be
-intentionally enabled in GitHub's package settings.
+the repository. Existing package metadata and released artifacts remain
+unchanged. Publication guards target only the canonical `LANCommander` owner.
+After a first authorized GitHub Packages publication, maintainers should
+review package visibility and repository access settings; new packages may
+default to private, and public distribution must be intentionally enabled in
+GitHub's package settings.
 
 ### Package discovery and eligibility
 
@@ -290,8 +334,9 @@ package fails closed; investigate the feed and publish changed content only
 under a new version and tag.
 
 NuGet.org repository-signs uploaded packages, so the feed `.nupkg` may have a
-different archive SHA-256 from the unsigned GitHub Release asset. On retry or
-after an ambiguous push, the publisher downloads the feed package, runs
+different archive SHA-256 from the unsigned GitHub Release asset. Before
+every push (so on any retry), if the version is already served, the publisher
+downloads the feed package, runs
 [`dotnet nuget verify --all`](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-nuget-verify),
 requires a verified repository signature from NuGet.org and exactly one root
 `.signature.p7s`, then compares every other archive path and uncompressed
@@ -345,10 +390,12 @@ intentional compatibility change.
 The release workflow has `contents: write` for publishing the GitHub Release.
 The reusable workflow's `packages: write` maximum is narrowed by each job;
 only eligible server GitHub Packages publisher jobs receive that permission.
-NuGet.org uses the optional repository secret without an environment gate;
-the secret is not available to the build or test steps. A maintainer needs
-permission to merge reviewed source to `main`, push the release tag, manage
-repository secrets, and change package visibility/access settings. Do not
+NuGet.org uses trusted publishing from the `release` environment; only that
+job can mint an OIDC token, and build/test steps never receive a NuGet.org
+key. A maintainer needs permission to merge reviewed source to `main`, push
+the release tag, manage repository variables and environments, manage the
+nuget.org trusted publishing policy, and change package visibility/access
+settings. Do not
 grant broader permissions or perform a remote tag/release action without
 explicit authorization.
 

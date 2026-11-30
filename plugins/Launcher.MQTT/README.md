@@ -111,7 +111,7 @@ pwsh .\eng\Validate-Plugin.ps1 -Plugin Launcher.MQTT -OutputDirectory "C:\path\t
 Use LANCommander **2.2.0-beta.4**'s Launcher plugin manager to install the local
 `.nupkg`, or find this package in a configured feed after a maintainer release.
 Installation is staged until restart. Releases use GitHub Packages automatically;
-NuGet.org is used only if the release workflow has `NUGET_API_KEY`.
+NuGet.org is used only if trusted publishing is configured for the release workflow.
 Feed visibility/authentication is configured by the user/maintainer, not this
 plugin. The existing 0.2.0 ZIP is immutable and is not retroactively published
 as NuGet. Versions 0.2.1 and 0.2.2 use the beta.4 host baseline.

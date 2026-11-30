@@ -113,7 +113,7 @@ try {
     $buildJob = [regex]::Match($workflow, '(?ms)^  build:\r?\n(?<body>.*?)(?=^  [A-Za-z0-9_-]+:|\z)').Groups['body'].Value
     $githubPackagesJob = [regex]::Match($workflow, '(?ms)^  publish-github-packages:\r?\n(?<body>.*?)(?=^  [A-Za-z0-9_-]+:|\z)').Groups['body'].Value
     if ($workflow -notmatch 'workflow_call:' -or
-        $workflow -notmatch '(?ms)^permissions:\r?\n  actions:\s*read\r?\n  contents:\s*read\r?\n  packages:\s*write' -or
+        $workflow -notmatch '(?ms)^permissions:\r?\n  actions:\s*read\r?\n  contents:\s*read\r?\n  packages:\s*write\r?\n  id-token:\s*write' -or
         $buildJob -notmatch '(?ms)^\s+permissions:\r?\n\s+actions:\s*read\r?\n\s+contents:\s*read' -or
         $buildJob -notmatch "if:\s+inputs\.artifact_run_id != ''" -or
         $buildJob -notmatch 'github-token:\s+\$\{\{\s*github\.token\s*\}\}' -or
@@ -126,7 +126,7 @@ try {
         $githubPackagesJob -notmatch 'GITHUB_TOKEN:\s+\$\{\{\s*github\.token\s*\}\}' -or
         $githubPackagesJob -notmatch 'Publish-GitHubPackage\.ps1.*-Publish' -or
         $githubPackagesJob -notmatch 'actions/download-artifact@' -or
-        $githubPackagesJob -match 'NUGET_API_KEY|dotnet pack|Validate-Plugin\.ps1') {
+        $githubPackagesJob -match 'NUGET_API_KEY|id-token|environment:|dotnet pack|Validate-Plugin\.ps1') {
         throw 'GitHub Packages must publish the selected eligible component automatically from the shared validated artifact.'
     }
     if (Test-Path -LiteralPath (Join-Path $repositoryRoot '.github/workflows/publish-github-packages.yml')) {
@@ -140,8 +140,9 @@ try {
         $releaseWorkflow -notmatch 'artifact_run_id:' -or
         $releaseWorkflow -notmatch 'artifact_run_attempt:' -or
         $releaseWorkflow -notmatch 'artifact_run_id:\s+\$\{\{\s*needs\.plan\.outputs\.artifact_run_id\s*\}\}' -or
-        $releaseWorkflow -notmatch 'nuget_api_key:\s+\$\{\{\s*secrets\.NUGET_API_KEY\s*\}\}') {
-        throw 'Component releases must provide scoped caller permissions, optional NuGet.org secret forwarding, and exact-artifact main-only recovery dispatch.'
+        $releaseWorkflow -notmatch 'id-token:\s+write' -or
+        $releaseWorkflow -match 'NUGET_API_KEY') {
+        throw 'Component releases must provide scoped caller permissions (including the OIDC ceiling for NuGet.org trusted publishing), no forwarded NuGet.org secret, and exact-artifact main-only recovery dispatch.'
     }
 
     Assert-ReleaseWorkflowContext -Tag $testTag -Repository 'LANCommander/LANCommander.Community' `
@@ -208,6 +209,9 @@ try {
     Assert-Fails {
         & (Join-Path $PSScriptRoot 'Publish-GitHubPackage.ps1') -Plugin Server.Mcp -Tag $testTag -ArtifactDirectory $artifactDirectory -Owner someone-else -Repository someone-else/LANCommander.Community -Publish -PlanOnly
     } 'restricted to the canonical' 'Repository/owner guard'
+    Assert-Fails {
+        & (Join-Path $PSScriptRoot 'Publish-GitHubPackage.ps1') -Plugin Server.Mcp -Tag $testTag -ArtifactDirectory $artifactDirectory -Owner aaronpowell -Repository aaronpowell/LANCommander.Community -Publish -PlanOnly
+    } 'restricted to the canonical' 'Former owner cannot publish after transfer'
 
     $equivalentPath = Join-Path $testRoot 'equivalent.nupkg'
     New-RepackedPackage -SourcePath $packagePath -DestinationPath $equivalentPath

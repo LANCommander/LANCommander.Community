@@ -15,6 +15,13 @@
   failures still return the generic message.
 - Host packages and minimum host version are unchanged (2.2.0-beta.4).
 
+## 0.2.4
+
+- Build-only maintenance: inherit shared compiler, package and version defaults
+  from `plugins/Directory.Build.props` and derive the assembly, root namespace
+  and package ID from the project filename. Package ID, assembly name, runtime
+  plugin ID and host compatibility are unchanged.
+
 ## 0.2.3
 
 - Link package/project metadata to the transferred

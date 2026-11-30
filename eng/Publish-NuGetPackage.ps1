@@ -1,7 +1,6 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('Server.Mcp', 'Server.RecompCatalog', 'Server.Quake3', 'Launcher.MQTT')]
     [string] $Plugin,
     [Parameter(Mandatory)][string] $Tag,
     [Parameter(Mandatory)][string] $ArtifactDirectory,
@@ -156,22 +155,14 @@ try {
     $pushOutput = & dotnet nuget push $packagePath --source 'https://api.nuget.org/v3/index.json' --api-key $env:NUGET_API_KEY 2>&1
     $pushExitCode = $LASTEXITCODE
     $pushError = ($pushOutput -join "`n").Replace($env:NUGET_API_KEY, '[REDACTED]')
-    for ($attempt = 1; $attempt -le 12; $attempt++) {
-        $publishedPackagePath = Get-NuGetPublishedPackagePath -Client $httpClient -Uri $packageUrl
-        if ($null -ne $publishedPackagePath) {
-            try {
-                Test-NuGetPublishedPackage -ExpectedPackagePath $packagePath -PublishedPackagePath $publishedPackagePath
-                Write-Output "NuGet.org package verified: $($component.packageId) $($selection.version) payload matches the release asset."
-                return
-            }
-            finally {
-                Remove-Item -LiteralPath $publishedPackagePath -Force -ErrorAction SilentlyContinue
-            }
-        }
-        if ($attempt -lt 12) { Start-Sleep -Seconds 5 }
+    if ($pushExitCode -ne 0) {
+        throw "NuGet.org push failed (exit $pushExitCode). If the upload was accepted despite this error, re-run this job once the package is listed; the retry verifies the existing package instead of pushing again. $pushError"
     }
 
-    throw "NuGet.org did not expose a verified package with the exact release payload after push (exit $pushExitCode). $pushError"
+    # NuGet.org validates and repository-signs uploads before serving them (often several
+    # minutes). The push was accepted, so do not spend runner time polling for indexing; a
+    # later re-run verifies the served package against the release asset before any push.
+    Write-Output "NuGet.org accepted $($component.packageId) $($selection.version); it will be listed after NuGet.org validation completes."
 }
 finally {
     $httpClient.Dispose()

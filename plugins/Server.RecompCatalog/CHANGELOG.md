@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.5
+
+- Build-only maintenance: inherit shared compiler, package and version defaults
+  from `plugins/Directory.Build.props` and derive the assembly, root namespace
+  and package ID from the project filename. Package ID, assembly name, runtime
+  plugin ID and host compatibility are unchanged.
+
 ## 0.4.4
 
 - Rename the entry project, namespace, assembly and NuGet package to
