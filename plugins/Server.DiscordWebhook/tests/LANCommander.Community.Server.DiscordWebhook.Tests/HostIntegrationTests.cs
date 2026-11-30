@@ -23,6 +23,50 @@ namespace LANCommander.Community.Server.DiscordWebhook.Tests;
 public sealed class HostIntegrationTests
 {
     [Fact]
+    public async Task EditingLegacySubscriptionDoesNotOptItIntoNameSharing()
+    {
+        using var fixture = new StoreFixture();
+        var id = await fixture.Store.SaveAsync(StoreFixture.Edit(), null);
+        await using var context = CreateContext(fixture);
+        var editor = context.Render<GeneralPage>(p => p.Add(x => x.Id, id));
+        editor.WaitForAssertion(() => Assert.Contains("Friendly event message", editor.Markup));
+        Assert.False(editor.FindComponents<Switch>().Last().Instance.Value);
+        Assert.Single(editor.FindComponents<TextArea>());
+        Button(editor, "Save").Click();
+        editor.WaitForAssertion(() => Assert.Contains(Notifications(context), n => n.Contains("Subscription saved")));
+        Assert.Null(Assert.Single((await fixture.Store.GetAsync()).Subscriptions).MessageTemplate);
+    }
+
+    [Fact]
+    public async Task EditorPreviewsCustomTemplatesWithoutSavingAndSendsSelectedExampleEvent()
+    {
+        using var fixture = new StoreFixture();
+        await using var context = CreateContext(fixture);
+        var editor = context.Render<GeneralPage>();
+        editor.WaitForAssertion(() => Assert.Contains("Friendly event message", editor.Markup));
+        await SetAsync(editor, "Player news", StoreFixture.Endpoint);
+        await AddEventAsync(editor, ServerEventTypes.PlayStarted);
+        var template = editor.FindComponents<TextArea>().Last().Instance;
+        var picker = editor.FindComponent<Select<string>>().Instance;
+        await editor.InvokeAsync(async () =>
+        {
+            await template.ValueChanged.InvokeAsync("{user.name} is now playing {game.title}!");
+            await picker.ValueChanged.InvokeAsync(ServerEventTypes.PlayStarted);
+        });
+        Button(editor, "Preview message").Click();
+        editor.WaitForAssertion(() => Assert.Contains("Example player is now playing Example game!",
+            editor.Find("pre[aria-label='Example Discord message']").TextContent));
+        Assert.Empty((await fixture.Store.GetAsync()).Subscriptions);
+        Assert.Empty((await fixture.Store.GetAsync()).Deliveries);
+        Button(editor, "Save and send test").Click();
+        editor.WaitForAssertion(() => Assert.Contains(Notifications(context), n => n.Contains("test queued")));
+        var snapshot = await fixture.Store.GetAsync();
+        Assert.Equal("{user.name} is now playing {game.title}!", Assert.Single(snapshot.Subscriptions).MessageTemplate);
+        Assert.Equal(ServerEventTypes.PlayStarted, Assert.Single(snapshot.Deliveries).EventType);
+        Assert.DoesNotContain("synthetic-token", editor.Markup);
+    }
+
+    [Fact]
     public async Task EditorCreatesAndEditsWithoutRenderingSavedSecret()
     {
         using var fixture = new StoreFixture();

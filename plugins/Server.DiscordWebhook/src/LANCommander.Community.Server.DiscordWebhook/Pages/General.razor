@@ -58,9 +58,22 @@
                 <Divider Class="edit-form-divider" />
 
                 <FormItem Label="Message content (optional)"
-                          Help="Text posted above the embed. The embed adds the event type, target, status, UTC time and event ID. Mentions are disabled.">
+                          Help="Fixed text posted above the embed; tokens are not expanded here. Mentions are disabled.">
                     <TextArea @bind-Value="_edit.Content" Rows="3" MaxLength="1000" Counter />
                 </FormItem>
+                <Switch @bind-Value="_edit.FriendlyMessage" Class="edit-form-switch">
+                    <span class="edit-form-switch-title">Friendly event message</span>
+                    <span class="edit-form-switch-help">Add a readable message with game titles, player usernames and server names. These names will be shared with Discord.</span>
+                </Switch>
+                @if (_edit.FriendlyMessage)
+                {
+                    <FormItem Label="Event message template (optional)"
+                              Help="Leave blank for an event-specific default, such as a player launching a game. Up to 1000 characters and 20 tokens. Use {{ and }} for literal braces.">
+                        <TextArea @bind-Value="_edit.MessageTemplate" Rows="3" MaxLength="1000" Counter />
+                    </FormItem>
+                    <Typography Secondary>Tokens: @string.Join(", ", DiscordTemplates.Tokens.Select(t => "{" + t + "}")). Names are escaped and bounded; missing values show Unknown game/player/server/resource. Other payload data is never exposed.</Typography>
+                    <Typography Secondary>One custom template applies to every selected event; use separate subscriptions for different custom messages. The embed still includes event metadata.</Typography>
+                }
 
                 <Divider Class="edit-form-divider" />
 
@@ -72,9 +85,16 @@
 
                 <Divider Class="edit-form-divider" />
 
-                <Typography Secondary>
-                    Sends a real Discord message for the synthetic @ServerEventTypes.Test event, regardless of the event filter.
-                </Typography>
+                <FormItem Label="Preview and test event">
+                    <Select TValue="string" Items="PreviewEventTypes" @bind-Value="_previewEventType" />
+                </FormItem>
+                <Typography Secondary>Preview uses example names, not real players or games. Refresh after changing the template. Discord formatting is shown as plain text.</Typography>
+                <Button Disabled="_saving" OnClick="PreviewAsync">Preview message</Button>
+                @if (_previewText is not null)
+                {
+                    <pre aria-label="Example Discord message">@_previewText</pre>
+                }
+                <Typography Secondary>Sends a real Discord message with example data for the selected event, only to this subscription and regardless of its event filter.</Typography>
                 <Flex>
                     <Button Icon="IconType.PaperPlaneTilt" Loading="_saving" Disabled="@(_saving || !_edit.Enabled)" OnClick="SaveAndTestAsync">Save and send test</Button>
                 </Flex>
@@ -94,6 +114,10 @@
     private Guid? _loadedId;
     private bool _loading = true, _saving, _dirty;
     private string? _loadError;
+    private string? _previewText;
+    private string _previewEventType = ServerEventTypes.Test;
+    private static readonly SelectItem<string>[] PreviewEventTypes =
+        ServerEventTypes.All.Select(type => new SelectItem<string>(type, type)).ToArray();
 
     private bool IsNew => _subscription == null;
 
@@ -104,6 +128,8 @@
         public bool Enabled { get; set; } = true;
         public string[] EventTypes { get; set; } = [];
         public string? Content { get; set; }
+        public bool FriendlyMessage { get; set; } = true;
+        public string? MessageTemplate { get; set; }
         public int TimeoutSeconds { get; set; } = 10;
         public int MaxAttempts { get; set; } = 3;
     }
@@ -121,6 +147,7 @@
         _loadError = null;
         _edit = null;
         _subscription = null;
+        _previewText = null;
         try
         {
             if (Id != Guid.Empty)
@@ -131,6 +158,7 @@
                 {
                     Name = _subscription.Name, Enabled = _subscription.Enabled, EventTypes = _subscription.EventTypes.ToArray(),
                     Content = _subscription.Content, TimeoutSeconds = _subscription.TimeoutSeconds, MaxAttempts = _subscription.MaxAttempts,
+                    FriendlyMessage = _subscription.MessageTemplate is not null, MessageTemplate = _subscription.MessageTemplate,
                 };
                 _dirty = false;
             }
@@ -149,6 +177,21 @@
     private Task SaveAsync() => SaveAsync(sendTest: false);
     private Task SaveAndTestAsync() => SaveAsync(sendTest: true);
 
+    private async Task PreviewAsync()
+    {
+        if (_edit is null) return;
+        _previewText = null;
+        try
+        {
+            var message = await Administration.PreviewAsync(_previewEventType, _edit.Content,
+                _edit.FriendlyMessage ? _edit.MessageTemplate ?? "" : null, _lifetime.Token);
+            _previewText = string.Join("\n\n", new[] { message.Content, message.Embeds![0].Title, message.Embeds[0].Description }
+                .Where(text => !string.IsNullOrEmpty(text)));
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception ex) { Notifications.Error("Could not preview the message.", DiscordErrors.Describe(ex, Logger)); }
+    }
+
     private async Task SaveAsync(bool sendTest)
     {
         if (_saving || _edit == null || _form?.Validate() == false) return;
@@ -156,7 +199,8 @@
         var saved = false;
         var isNew = IsNew;
         var edit = new DiscordSubscriptionEdit(_subscription?.Id ?? Guid.Empty, _edit.Name, _edit.WebhookUrl ?? "",
-            _edit.EventTypes, _edit.Enabled, _edit.Content ?? "", _edit.TimeoutSeconds, _edit.MaxAttempts);
+            _edit.EventTypes, _edit.Enabled, _edit.Content ?? "", _edit.TimeoutSeconds, _edit.MaxAttempts,
+            _edit.FriendlyMessage ? _edit.MessageTemplate ?? "" : null);
         _edit.WebhookUrl = null; // Do not retain credentials on validation/storage failures.
         try
         {
@@ -168,7 +212,7 @@
             _form?.MarkAsUnmodified();
             if (sendTest)
             {
-                await Administration.TestAsync(id, _lifetime.Token);
+                await Administration.TestExampleAsync(id, _previewEventType, _lifetime.Token);
                 Notifications.Success("Subscription saved and test queued.", "Pending work for it was canceled before the test.");
                 Navigation.NavigateTo(Routes.Deliveries(id));
             }

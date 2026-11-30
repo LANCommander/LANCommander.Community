@@ -9,6 +9,7 @@
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
     <PackageReference Include="bunit" />
+    <PackageReference Include="Moq" />
     <PackageReference Include="LANCommander.SDK" />
     <PackageReference Include="LANCommander.Server.Plugins" />
     <PackageReference Include="LANCommander.Server.UI" />

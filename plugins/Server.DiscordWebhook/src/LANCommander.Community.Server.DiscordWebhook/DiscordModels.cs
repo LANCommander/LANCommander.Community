@@ -4,14 +4,15 @@ namespace LANCommander.Community.Server.DiscordWebhook;
 
 public sealed record DiscordSubscriptionEdit(
     Guid Id, string Name, string? WebhookUrl, string[] EventTypes,
-    bool Enabled = true, string? Content = null, int TimeoutSeconds = 10, int MaxAttempts = 3)
+    bool Enabled = true, string? Content = null, int TimeoutSeconds = 10, int MaxAttempts = 3,
+    string? MessageTemplate = null)
 {
     public override string ToString() => $"Discord subscription edit {Id:D} (credentials redacted)";
 }
 
 public sealed record DiscordSubscriptionView(
     Guid Id, string Name, string[] EventTypes, bool Enabled, string? Content,
-    int TimeoutSeconds, int MaxAttempts, long Revision);
+    int TimeoutSeconds, int MaxAttempts, long Revision, string? MessageTemplate = null);
 
 public sealed record DiscordDeliveryView(
     Guid Id, Guid SubscriptionId, Guid EventId, string EventType, string Status,
@@ -34,7 +35,8 @@ internal sealed class DiscordState
 
 internal sealed record SavedDiscordSubscription(
     Guid Id, string Name, string ProtectedEndpoint, string[] EventTypes,
-    bool Enabled, string? Content, int TimeoutSeconds, int MaxAttempts, long Revision);
+    bool Enabled, string? Content, int TimeoutSeconds, int MaxAttempts, long Revision,
+    string? MessageTemplate = null);
 
 internal sealed record SavedDiscordDelivery(
     Guid Id, Guid SubscriptionId, Guid EventId, string EventType, DiscordMessage Message,
@@ -42,16 +44,18 @@ internal sealed record SavedDiscordDelivery(
 
 internal static class DiscordEventMessage
 {
-    public static DiscordMessage Create(ServerEvent value, string? content)
+    public static DiscordMessage Create(ServerEvent value, string? content,
+        string? messageTemplate = null, DiscordEventNames? names = null)
     {
-        // Deliberately omit arbitrary payloads, actor identifiers and issue/user text.
-        // Events can contain user-controlled or sensitive data.
+        // Only explicitly resolved names are available to templates, never arbitrary payloads.
         var type = value.EventType.Length <= 256 ? value.EventType : "Unknown event";
         var target = value.TargetType.Length <= 128 ? value.TargetType : "resource";
         var status = value.Status.Length <= 128 ? value.Status : "unknown";
         return new(content,
         [
-            new(Title: type, Color: status == "failed" ? 0xD73A49 : 0x5865F2,
+            new(Title: type,
+                Description: messageTemplate is null ? null : DiscordTemplates.Render(value, messageTemplate, names ?? new()),
+                Color: status == "failed" ? 0xD73A49 : 0x5865F2,
                 Fields:
                 [
                     new("Target", $"{target}: {value.TargetId:D}"),

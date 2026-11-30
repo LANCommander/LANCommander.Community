@@ -57,7 +57,7 @@ public sealed class DiscordStore(IDataProtectionProvider protection) : IDisposab
     public Task<DiscordSnapshot> GetAsync(CancellationToken token = default) =>
         AccessAsync(state => new DiscordSnapshot(
             state.Subscriptions.Select(s => new DiscordSubscriptionView(s.Id, s.Name, s.EventTypes.ToArray(),
-                s.Enabled, s.Content, s.TimeoutSeconds, s.MaxAttempts, s.Revision)).ToArray(),
+                s.Enabled, s.Content, s.TimeoutSeconds, s.MaxAttempts, s.Revision, s.MessageTemplate)).ToArray(),
             state.Deliveries.OrderByDescending(d => d.NextAttemptOn)
                 .Select(d => new DiscordDeliveryView(d.Id, d.SubscriptionId, d.EventId, d.EventType,
                     d.Status, d.Attempts, d.HttpStatusCode, d.NextAttemptOn, d.LastOutcome)).ToArray(),
@@ -83,7 +83,7 @@ public sealed class DiscordStore(IDataProtectionProvider protection) : IDisposab
             var saved = new SavedDiscordSubscription(id, edit.Name.Trim(), secret,
                 edit.EventTypes.Distinct(StringComparer.Ordinal).ToArray(), edit.Enabled,
                 string.IsNullOrEmpty(edit.Content) ? null : edit.Content,
-                edit.TimeoutSeconds, edit.MaxAttempts, (existing?.Revision ?? 0) + 1);
+                edit.TimeoutSeconds, edit.MaxAttempts, (existing?.Revision ?? 0) + 1, edit.MessageTemplate);
             state.Subscriptions.RemoveAll(s => s.Id == id);
             state.Subscriptions.Add(saved);
             // A save cancels queued work so old notifications cannot unexpectedly use new settings.
@@ -105,11 +105,19 @@ public sealed class DiscordStore(IDataProtectionProvider protection) : IDisposab
         }, true, token);
 
     public Task QueueTestAsync(Guid subscriptionId, CancellationToken token = default) =>
-        EnqueueAsync(new ServerEvent(Guid.NewGuid(), ServerEventTypes.Test, DateTime.UtcNow, "server",
-            null, "webhook", subscriptionId, "completed", null, JsonSerializer.SerializeToElement(new { })),
-            subscriptionId, token);
+        QueueExampleAsync(subscriptionId, ServerEventTypes.Test, token);
 
-    public async Task EnqueueAsync(ServerEvent serverEvent, Guid? testSubscription, CancellationToken token = default)
+    public Task EnqueueAsync(ServerEvent serverEvent, Guid? testSubscription, CancellationToken token = default) =>
+        EnqueueAsync(serverEvent, testSubscription, null, token);
+
+    internal Task QueueExampleAsync(Guid subscriptionId, string eventType, CancellationToken token)
+    {
+        var example = DiscordTemplates.Example(eventType, subscriptionId);
+        return EnqueueAsync(example.Event, subscriptionId, example.Names, token);
+    }
+
+    internal async Task EnqueueAsync(ServerEvent serverEvent, Guid? testSubscription,
+        DiscordEventNames? names, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(serverEvent);
         var overflow = await AccessAsync(state =>
@@ -127,7 +135,7 @@ public sealed class DiscordStore(IDataProtectionProvider protection) : IDisposab
             }
             foreach (var s in matches)
             {
-                var message = DiscordEventMessage.Create(serverEvent, s.Content);
+                var message = DiscordEventMessage.Create(serverEvent, s.Content, s.MessageTemplate, names);
                 DiscordPayload.Serialize(message);
                 state.Deliveries.Add(new(Guid.NewGuid(), s.Id, serverEvent.EventId, serverEvent.EventType,
                     message, "Pending", 0, null, DateTimeOffset.UtcNow));
@@ -304,7 +312,7 @@ public sealed class DiscordStore(IDataProtectionProvider protection) : IDisposab
             try
             {
                 foreach (var s in state.Subscriptions)
-                    ValidateEdit(new(s.Id, s.Name, null, s.EventTypes, s.Enabled, s.Content, s.TimeoutSeconds, s.MaxAttempts));
+                    ValidateEdit(new(s.Id, s.Name, null, s.EventTypes, s.Enabled, s.Content, s.TimeoutSeconds, s.MaxAttempts, s.MessageTemplate));
                 foreach (var d in state.Deliveries)
                     DiscordPayload.Serialize(d.Message);
             }
@@ -326,6 +334,7 @@ public sealed class DiscordStore(IDataProtectionProvider protection) : IDisposab
             throw new ArgumentException("Timeout must be 1-30 seconds and attempts must be 1-5.");
         if (edit.Content?.Length > 1000)
             throw new ArgumentException("Optional message content must not exceed 1000 characters.");
+        DiscordTemplates.Validate(edit.MessageTemplate);
     }
 
     private static bool IsPending(SavedDiscordDelivery delivery) => delivery.Status is "Pending" or "InFlight";

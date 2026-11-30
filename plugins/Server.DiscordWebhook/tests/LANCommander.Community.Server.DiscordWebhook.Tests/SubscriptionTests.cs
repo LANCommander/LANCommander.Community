@@ -79,7 +79,8 @@ public sealed class SubscriptionTests
         var selected = await fixture.Store.SaveAsync(StoreFixture.Edit(), null);
         await fixture.Store.SaveAsync(StoreFixture.Edit() with { Name = "Disabled", Enabled = false }, null);
         await fixture.Store.SaveAsync(StoreFixture.Edit() with { Name = "Other", EventTypes = [ServerEventTypes.UserLogin] }, null);
-        var consumer = new DiscordEventConsumer(fixture.Store, NullLogger<DiscordEventConsumer>.Instance);
+        var consumer = new DiscordEventConsumer(fixture.Store, NullLogger<DiscordEventConsumer>.Instance,
+            new Moq.Mock<IDiscordEventNameResolver>(Moq.MockBehavior.Strict).Object);
         await consumer.HandleAsync(StoreFixture.Event(ServerEventTypes.UserLogout), default);
         Assert.Empty((await fixture.Store.GetAsync()).Deliveries);
         var value = StoreFixture.Event();
@@ -400,6 +401,8 @@ public sealed class SubscriptionTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => administration.SaveAsync(StoreFixture.Edit(), null));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => administration.DeleteAsync(Guid.NewGuid(), 1));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => administration.TestAsync(Guid.NewGuid()));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => administration.TestExampleAsync(Guid.NewGuid(), ServerEventTypes.PlayStarted));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => administration.PreviewAsync(ServerEventTypes.PlayStarted, null, ""));
         Assert.Empty((await fixture.Store.GetAsync()).Subscriptions);
     }
 
