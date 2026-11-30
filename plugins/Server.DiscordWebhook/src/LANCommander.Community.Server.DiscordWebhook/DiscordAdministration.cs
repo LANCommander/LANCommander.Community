@@ -19,10 +19,10 @@ public sealed class DiscordAdministration(DiscordStore store, AuthenticationStat
         return await store.GetAsync(token);
     }
 
-    public async Task SaveAsync(DiscordSubscriptionEdit edit, long? expectedRevision, CancellationToken token = default)
+    public async Task<Guid> SaveAsync(DiscordSubscriptionEdit edit, long? expectedRevision, CancellationToken token = default)
     {
         await AuthorizeAsync(token);
-        await store.SaveAsync(edit, expectedRevision, token);
+        return await store.SaveAsync(edit, expectedRevision, token);
     }
 
     public async Task DeleteAsync(Guid id, long revision, CancellationToken token = default)

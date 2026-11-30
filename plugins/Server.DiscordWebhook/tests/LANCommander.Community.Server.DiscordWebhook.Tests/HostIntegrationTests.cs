@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Reflection;
 using System.Runtime.Loader;
 using Bunit;
+using LANCommander.SDK.Events;
 using LANCommander.SDK.Plugins;
 using LANCommander.Server.Plugins;
 using LANCommander.Server.Plugins.Messaging;
@@ -11,50 +12,98 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Xunit;
+using LANCommander.Server.UI.Controls;
+using LANCommander.Server.UI.Extensions;
+using DeliveriesPage = LANCommander.Community.Server.DiscordWebhook.Pages.Deliveries;
 using DiscordPage = LANCommander.Community.Server.DiscordWebhook.Pages.Index;
+using GeneralPage = LANCommander.Community.Server.DiscordWebhook.Pages.General;
 
 namespace LANCommander.Community.Server.DiscordWebhook.Tests;
 
 public sealed class HostIntegrationTests
 {
     [Fact]
-    public async Task AdminPageCreatesEditsTestsAndDeletesWithoutRenderingSavedSecret()
+    public async Task EditorCreatesAndEditsWithoutRenderingSavedSecret()
     {
         using var fixture = new StoreFixture();
-        await using var context = new BunitContext();
-        context.Services.AddLogging();
-        context.Services.AddSingleton(fixture.Store);
-        context.Services.AddSingleton<AuthenticationStateProvider>(new TestAuthentication(true, "Administrator"));
-        context.Services.AddScoped<DiscordAdministration>();
+        await using var context = CreateContext(fixture);
+        var navigation = context.Services.GetRequiredService<NavigationManager>();
+        var editor = context.Render<GeneralPage>();
+        editor.WaitForAssertion(() => Assert.Contains("Webhook URL", editor.Markup));
+        Assert.Equal("password", editor.Find("input[type=password]").GetAttribute("type"));
+        await SetAsync(editor, "Release alerts", StoreFixture.Endpoint);
+        await AddEventAsync(editor, ServerEventTypes.GameCreated);
+        Button(editor, "Save").Click();
+        editor.WaitForAssertion(() => Assert.EndsWith("/General", navigation.Uri));
+        var saved = Assert.Single((await fixture.Store.GetAsync()).Subscriptions);
+        Assert.Equal("Release alerts", saved.Name);
+        Assert.Equal([ServerEventTypes.GameCreated], saved.EventTypes);
+        Assert.Contains($"/Plugins/DiscordWebhooks/{saved.Id}/General", navigation.Uri);
+        Assert.Contains(Notifications(context), n => n.Contains("Subscription saved"));
+        Assert.DoesNotContain("synthetic-token", editor.Markup);
+
+        var existing = context.Render<GeneralPage>(p => p.Add(x => x.Id, saved.Id));
+        existing.WaitForAssertion(() => Assert.Contains($"Remove {ServerEventTypes.GameCreated}", existing.Markup));
+        Assert.Contains("Leave blank to keep the saved URL", existing.Markup);
+        Assert.DoesNotContain("synthetic-token", existing.Markup);
+        Assert.Equal("", existing.Find("input[type=password]").GetAttribute("value") ?? "");
+        await SetAsync(existing, "Updated alerts", null);
+        Button(existing, "Save").Click();
+        existing.WaitForAssertion(() => Assert.Equal(2, Notifications(context).Count(n => n.Contains("Subscription saved"))));
+        Assert.Equal("Updated alerts", Assert.Single((await fixture.Store.GetAsync()).Subscriptions).Name);
+        Assert.Equal(2, Assert.Single((await fixture.Store.GetAsync()).Subscriptions).Revision);
+        Assert.DoesNotContain("synthetic-token", existing.Markup);
+    }
+
+    [Fact]
+    public async Task SaveAndSendTestQueuesATestAndOpensDeliveries()
+    {
+        using var fixture = new StoreFixture();
+        var id = await fixture.Store.SaveAsync(StoreFixture.Edit(), null);
+        await using var context = CreateContext(fixture);
+        var navigation = context.Services.GetRequiredService<NavigationManager>();
+        var editor = context.Render<GeneralPage>(p => p.Add(x => x.Id, id));
+        editor.WaitForAssertion(() => Assert.Contains("Save and send test", editor.Markup));
+        Button(editor, "Save and send test").Click();
+        editor.WaitForAssertion(() => Assert.EndsWith($"/Plugins/DiscordWebhooks/{id}/Deliveries", navigation.Uri));
+        var delivery = Assert.Single((await fixture.Store.GetAsync()).Deliveries);
+        Assert.Equal(ServerEventTypes.Test, delivery.EventType);
+
+        var deliveries = context.Render<DeliveriesPage>(p => p.Add(x => x.Id, id));
+        deliveries.WaitForAssertion(() => Assert.Contains(ServerEventTypes.Test, deliveries.Markup));
+        Assert.Contains("Pending", deliveries.Markup);
+        Assert.Empty(deliveries.FindAll("form"));
+        Assert.DoesNotContain("synthetic-token", deliveries.Markup);
+    }
+
+    [Fact]
+    public async Task ListShowsSubscriptionsWithRowActionsAndConfirmedDelete()
+    {
+        using var fixture = new StoreFixture();
+        var id = await fixture.Store.SaveAsync(StoreFixture.Edit(), null);
+        await using var context = CreateContext(fixture);
+        var navigation = context.Services.GetRequiredService<NavigationManager>();
+        var host = context.Render<ComponentHost>();
         var page = context.Render<DiscordPage>();
-        page.WaitForAssertion(() => Assert.Contains("No Discord subscriptions configured", page.Markup));
-        Button(page, "New subscription").Click();
-        page.Find("#discord-name").Change("Release alerts");
-        page.Find("#discord-url").Change(StoreFixture.Endpoint);
-        var eventBox = page.FindAll("label").Single(label => label.TextContent.Trim() == "server.game.created")
-            .QuerySelector("input")!;
-        eventBox.Change(true);
-        Button(page, "Save subscription").Click();
-        page.WaitForAssertion(() => Assert.Contains("Subscription saved", page.Markup));
+        page.WaitForAssertion(() => Assert.Contains("Community", page.Markup));
+        Assert.Contains(page.FindAll("a"), a => a.TextContent == "Community" &&
+            a.GetAttribute("href") == $"/Plugins/DiscordWebhooks/{id}/General");
+        Assert.Contains(page.FindAll("a"), a => a.TextContent.Contains("Add subscription") &&
+            a.GetAttribute("href") == "/Plugins/DiscordWebhooks/Add");
+        Assert.Empty(page.FindAll("form"));
         Assert.DoesNotContain("synthetic-token", page.Markup);
-        Assert.Empty(page.FindAll("iframe"));
-        Button(page, "Edit").Click();
-        Assert.Equal("", page.Find("#discord-url").GetAttribute("value") ?? "");
-        Assert.Equal("password", page.Find("#discord-url").GetAttribute("type"));
-        page.Find("#discord-name").Change("Updated alerts");
-        Button(page, "Save subscription").Click();
-        page.WaitForAssertion(() =>
-        {
-            Assert.Contains("Updated alerts", page.Markup);
-            Assert.Empty(page.FindAll("#discord-name"));
-            Assert.False(Button(page, "Send test").HasAttribute("disabled"));
-        });
+
+        page.Find("button[aria-label='Actions for Community']").Click();
+        page.WaitForAssertion(() => Assert.Contains("Send test", page.Markup));
         Button(page, "Send test").Click();
-        page.WaitForAssertion(() => Assert.Contains("Synthetic test queued", page.Markup));
+        page.WaitForAssertion(() => Assert.EndsWith($"/{id}/Deliveries", navigation.Uri));
         Assert.Single((await fixture.Store.GetAsync()).Deliveries);
+
+        page.Find("button[aria-label='Actions for Community']").Click();
+        page.WaitForAssertion(() => Assert.Contains("Delete", page.Markup));
         Button(page, "Delete").Click();
-        Assert.Contains("Confirm delete", page.Markup);
-        Button(page, "Confirm delete").Click();
+        host.WaitForAssertion(() => Assert.Contains("A request already in progress cannot be recalled", host.Markup));
+        host.FindAll(".lc-dialog-footer button").Single(b => b.TextContent.Trim() == "Delete").Click();
         page.WaitForAssertion(() => Assert.Contains("No Discord subscriptions configured", page.Markup));
         Assert.Empty((await fixture.Store.GetAsync()).Deliveries);
     }
@@ -63,38 +112,36 @@ public sealed class HostIntegrationTests
     public async Task ValidationErrorsAreVisibleAndDoNotEchoSubmittedSecret()
     {
         using var fixture = new StoreFixture();
-        await using var context = new BunitContext();
-        context.Services.AddLogging();
-        context.Services.AddSingleton(fixture.Store);
-        context.Services.AddSingleton<AuthenticationStateProvider>(new TestAuthentication(true, "Administrator"));
-        context.Services.AddScoped<DiscordAdministration>();
-        var page = context.Render<DiscordPage>();
-        Button(page, "New subscription").Click();
-        page.Find("#discord-name").Change("Bad URL");
-        page.Find("#discord-url").Change("https://evil.example/synthetic-token");
-        page.FindAll("label").Single(label => label.TextContent.Trim() == "server.game.created")
-            .QuerySelector("input")!.Change(true);
-        Button(page, "Save subscription").Click();
-        page.WaitForAssertion(() => Assert.Contains("Operation failed", page.Markup));
-        Assert.DoesNotContain("evil.example", page.Markup);
-        Assert.DoesNotContain("synthetic-token", page.Markup);
+        await using var context = CreateContext(fixture);
+        var editor = context.Render<GeneralPage>();
+        editor.WaitForAssertion(() => Assert.Contains("Webhook URL", editor.Markup));
+        await SetAsync(editor, "Bad URL", "https://evil.example/synthetic-token");
+        await AddEventAsync(editor, ServerEventTypes.GameCreated);
+        Button(editor, "Save").Click();
+        editor.WaitForAssertion(() => Assert.Contains(Notifications(context), n => n.Contains("Could not save the subscription")));
+        Assert.DoesNotContain(Notifications(context), n => n.Contains("evil.example") || n.Contains("synthetic-token"));
+        Assert.DoesNotContain("evil.example", editor.Markup);
+        Assert.DoesNotContain("synthetic-token", editor.Markup);
+        Assert.Null(editor.FindComponent<PasswordInput>().Instance.Value);
         Assert.Empty((await fixture.Store.GetAsync()).Subscriptions);
     }
 
     [Fact]
-    public async Task PageDoesNotExposeSubscriptionsWhenAuthorizationFailsEvenWithoutRouter()
+    public async Task PagesDoNotExposeSubscriptionsWhenAuthorizationFailsEvenWithoutRouter()
     {
         using var fixture = new StoreFixture();
-        await fixture.Store.SaveAsync(StoreFixture.Edit() with { Name = "Private administration" }, null);
-        await using var context = new BunitContext();
-        context.Services.AddLogging();
-        context.Services.AddSingleton(fixture.Store);
-        context.Services.AddSingleton<AuthenticationStateProvider>(new TestAuthentication(true, "User"));
-        context.Services.AddScoped<DiscordAdministration>();
-        var page = context.Render<DiscordPage>();
-        page.WaitForAssertion(() => Assert.Contains("administrator access is required", page.Markup));
-        Assert.DoesNotContain("Private administration", page.Markup);
-        Assert.DoesNotContain("synthetic-token", page.Markup);
+        var id = await fixture.Store.SaveAsync(StoreFixture.Edit() with { Name = "Private administration" }, null);
+        await using var context = CreateContext(fixture, "User");
+        AssertDenied(context.Render<DiscordPage>());
+        AssertDenied(context.Render<GeneralPage>(p => p.Add(x => x.Id, id)));
+        AssertDenied(context.Render<DeliveriesPage>(p => p.Add(x => x.Id, id)));
+
+        static void AssertDenied<T>(IRenderedComponent<T> page) where T : IComponent
+        {
+            page.WaitForAssertion(() => Assert.Contains("administrator access is required", page.Markup));
+            Assert.DoesNotContain("Private administration", page.Markup);
+            Assert.DoesNotContain("synthetic-token", page.Markup);
+        }
     }
 
     [Fact]
@@ -167,8 +214,10 @@ public sealed class HostIntegrationTests
             var type = Assert.Single(assembly.GetTypes(), t => typeof(IPlugin).IsAssignableFrom(t) && !t.IsAbstract);
             var plugin = Assert.IsAssignableFrom<IPlugin>(Activator.CreateInstance(type));
             Assert.Equal("Discord webhooks", plugin.Name);
-            var page = Assert.Single(assembly.GetTypes(), t => t.GetCustomAttribute<RouteAttribute>()?.Template == "/Plugins/DiscordWebhooks");
-            Assert.Equal(PluginAccessPolicy.Administrator, page.GetCustomAttribute<PluginAccessAttribute>()!.Policy);
+            var routed = assembly.GetTypes().Where(t => t.GetCustomAttributes<RouteAttribute>().Any()).ToArray();
+            Assert.Single(routed, t => t.GetCustomAttributes<RouteAttribute>().Any(r => r.Template == "/Plugins/DiscordWebhooks"));
+            Assert.Equal(3, routed.Length);
+            Assert.All(routed, t => Assert.Equal(PluginAccessPolicy.Administrator, t.GetCustomAttribute<PluginAccessAttribute>()!.Policy));
             var services = new ServiceCollection();
             plugin.ConfigureServices(services);
             using var provider = services.BuildServiceProvider();
@@ -182,7 +231,48 @@ public sealed class HostIntegrationTests
         finally { context.Unload(); }
     }
 
-    private static AngleSharp.Dom.IElement Button(IRenderedComponent<DiscordPage> page, string text) =>
+    private static BunitContext CreateContext(StoreFixture fixture, string role = "Administrator")
+    {
+        var context = new BunitContext();
+        context.JSInterop.Mode = JSRuntimeMode.Loose;
+        context.Services.AddLogging();
+        context.Services.AddLANCommanderServerUI();
+        context.Services.AddSingleton(fixture.Store);
+        context.Services.AddSingleton<AuthenticationStateProvider>(new TestAuthentication(true, role));
+        context.Services.AddScoped<DiscordAdministration>();
+        return context;
+    }
+
+    private static async Task SetAsync(IRenderedComponent<GeneralPage> editor, string name, string? url)
+    {
+        var nameInput = editor.FindComponents<TextInput>().First().Instance;
+        var urlInput = editor.FindComponent<PasswordInput>().Instance;
+        await editor.InvokeAsync(async () =>
+        {
+            await nameInput.ValueChanged.InvokeAsync(name);
+            if (url is not null) await urlInput.ValueChanged.InvokeAsync(url);
+        });
+    }
+
+    private static async Task AddEventAsync(IRenderedComponent<GeneralPage> editor, string eventType)
+    {
+        editor.Find(".lc-tags-input-search input").Change(eventType);
+        await editor.InvokeAsync(() => { });
+        editor.Find(".lc-tags-input").KeyDown("Enter");
+        editor.WaitForAssertion(() => Assert.NotEmpty(editor.FindAll($"button[aria-label='Remove {eventType}']")));
+    }
+
+    // Radzen ships inside the host UI package as a runtime-only dependency, so read its toasts reflectively.
+    private static IEnumerable<string> Notifications(BunitContext context)
+    {
+        var type = Type.GetType("Radzen.NotificationService, Radzen.Blazor", throwOnError: true)!;
+        var service = context.Services.GetRequiredService(type);
+        var messages = (System.Collections.IEnumerable)type.GetProperty("Messages")!.GetValue(service)!;
+        return messages.Cast<object>().Select(message =>
+            $"{message.GetType().GetProperty("Summary")!.GetValue(message)} {message.GetType().GetProperty("Detail")!.GetValue(message)}").ToArray();
+    }
+
+    private static AngleSharp.Dom.IElement Button<T>(IRenderedComponent<T> page, string text) where T : IComponent =>
         page.FindAll("button").Single(button => button.TextContent.Trim() == text);
 
     private sealed class SharedHostLoader() : AssemblyLoadContext(isCollectible: true)
@@ -190,3 +280,8 @@ public sealed class HostIntegrationTests
         protected override Assembly? Load(AssemblyName assemblyName) => Default.LoadFromAssemblyName(assemblyName);
     }
 }
+
+
+
+
+

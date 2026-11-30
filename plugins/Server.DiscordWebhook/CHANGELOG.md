@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Rebuild the management UI to match LANCommander's webhook settings: a
+  subscription table with row actions, and General/Deliveries editor pages using
+  host form controls, unsaved-change tracking and confirmed delete.
+
 ## 0.1.0-beta.1
 
 - Add a separate administrator-only Discord webhook management page.
@@ -13,3 +19,4 @@
   registry-driven CI/release routing and checked PR package artifacts.
 - Document best-effort receipt, restart recovery, duplicate delivery, single-host
   storage and operational limits. Generic webhook management is unchanged.
+

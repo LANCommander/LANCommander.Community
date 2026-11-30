@@ -39,14 +39,22 @@ The host page access attribute, navigation policy and every administration
 service operation require the host's administrator policy. There are no
 unauthenticated plugin HTTP endpoints.
 
-Choose **New subscription**, then supply:
+The pages follow LANCommander's built-in webhook settings layout: a
+subscription table with a per-row actions menu (**Edit**, **Send test**,
+**Deliveries**, **Delete**), and a per-subscription editor with **General** and
+**Deliveries** sections (`/Plugins/DiscordWebhooks/{id}/General` and
+`/Plugins/DiscordWebhooks/{id}/Deliveries`). Every routed page requires the
+administrator policy.
+
+Choose **Add subscription**, then supply:
 
 - A name (1-100 characters) and an incoming Discord webhook URL.
 - One or more exact event types from the published host event catalogue.
 - Enabled/disabled state, optional fixed message content (up to 1,000 characters),
   timeout (1-30 seconds, default 10), and total attempt budget (1-5, default 3).
 
-Use **Save subscription** to create or update. Editing shows a blank password
+Use **Save** in the page header to create or update; **Discard** reverts
+unsaved changes. Editing shows a blank password
 field, never the existing URL; leave it blank to preserve the saved credential.
 Saving cancels pending/in-flight records for that subscription so old queued
 events do not unexpectedly use changed destinations or settings. An HTTP
@@ -54,11 +62,12 @@ request already sent cannot be recalled. Concurrent edits/deletes are rejected
 using revision checks rather than silently overwriting another administrator.
 Delete requires confirmation and removes the subscription and its history.
 
-**Send test** explicitly queues a synthetic `server.webhook.test` message for
+**Send test** (row menu, Deliveries page, or **Save and send test** in the
+editor) explicitly queues a synthetic `server.webhook.test` message for
 only that enabled subscription, regardless of its event filter. It does not
 change host resources, but **does send a real message** if used on a running
 installation. Tests in this repository never invoke real Discord endpoints.
-Refresh the page to see pending, in-flight, canceled, delivered, failed or
+Refresh the Deliveries page to see pending, in-flight, canceled, delivered, failed or
 secret-unavailable status, attempts, last outcome, HTTP code and next retry.
 Receiver text, exception messages and webhook URLs never appear in history.
 
@@ -180,3 +189,4 @@ Discord references:
 [execute webhook](https://docs.discord.com/developers/resources/webhook#execute-webhook),
 [embed limits](https://docs.discord.com/developers/resources/message#embed-object-embed-limits),
 [rate limits](https://docs.discord.com/developers/topics/rate-limits).
+
