@@ -189,4 +189,3 @@ Discord references:
 [execute webhook](https://docs.discord.com/developers/resources/webhook#execute-webhook),
 [embed limits](https://docs.discord.com/developers/resources/message#embed-object-embed-limits),
 [rate limits](https://docs.discord.com/developers/topics/rate-limits).
-

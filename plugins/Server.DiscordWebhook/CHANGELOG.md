@@ -19,4 +19,3 @@
   registry-driven CI/release routing and checked PR package artifacts.
 - Document best-effort receipt, restart recovery, duplicate delivery, single-host
   storage and operational limits. Generic webhook management is unchanged.
-
