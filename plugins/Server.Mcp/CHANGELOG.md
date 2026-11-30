@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - Add actions, scripts, save paths and multiplayer modes tools
   (`list_*`, `get_*`, `create_*`, `update_*`, `delete_*`) using the host's
