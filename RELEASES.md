@@ -215,9 +215,11 @@ To enable NuGet.org for future tag releases, a maintainer should:
 
 1. On nuget.org, as the owning organization, create **one** GitHub Actions
    trusted publishing policy for the whole repository: owner `LANCommander`,
-   repository `LANCommander.Community`, workflow file `release.yml` (the
-   tag-triggered caller; the push itself runs in the reusable
-   `release-plugin.yml`), environment `release`, limited to these package IDs:
+   repository `LANCommander.Community`, workflow file `release-plugin.yml`
+   (the reusable workflow whose job pushes the package, not the tag-triggered
+   caller `release.yml`), environment `release`, limited to these package IDs.
+   Allow creating new packages so a component's first release under a new ID
+   can publish:
    - `LANCommander.Community.Server.Mcp`
    - `LANCommander.Community.Server.RecompCatalog`
    - `LANCommander.Community.Server.Quake3`
@@ -228,15 +230,21 @@ To enable NuGet.org for future tag releases, a maintainer should:
    to `main` alone blocks tag-triggered NuGet.org publication. Optional
    required reviewers on this environment gate only the NuGet.org job.
 3. Set the repository Actions **variable** (not environment variable)
-   `NUGET_USER` to the nuget.org profile name that owns the policy, not an
-   email address. It must be repository- or organization-level because the
-   job that decides whether to publish does not run in the environment.
+   `NUGET_USER` to the nuget.org username of the person who **created** the
+   policy, not the owning organization's name and not an email address
+   (otherwise the token exchange fails with HTTP 401, "No matching trust
+   policy owned by user"). It must be repository- or organization-level
+   because the job that decides whether to publish does not run in the
+   environment.
 
 Do not create or store a long-lived NuGet.org API key. No nuget.org account,
 policy, GitHub environment, or variable is configured by this repository
-change. If NuGet's handling of reusable workflows requires the policy to name
-`release-plugin.yml` instead, the first NuGet/login step will fail before any
-push; update the policy rather than the workflow.
+change. A policy or `NUGET_USER` mismatch fails the NuGet/login step before
+any push; fix the policy or variable rather than the workflow.
+
+The NuGet.org job succeeds as soon as NuGet.org accepts the push. It does not
+wait for NuGet.org validation, signing, and indexing (often several minutes),
+to avoid spending runner time; the package appears in search afterwards.
 
 GitHub Packages uses the repository-linked `GITHUB_TOKEN` and requires no PAT
 or extra secret. The reusable release workflow declares `packages: write` as a
@@ -316,8 +324,9 @@ package fails closed; investigate the feed and publish changed content only
 under a new version and tag.
 
 NuGet.org repository-signs uploaded packages, so the feed `.nupkg` may have a
-different archive SHA-256 from the unsigned GitHub Release asset. On retry or
-after an ambiguous push, the publisher downloads the feed package, runs
+different archive SHA-256 from the unsigned GitHub Release asset. Before
+every push (so on any retry), if the version is already served, the publisher
+downloads the feed package, runs
 [`dotnet nuget verify --all`](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-nuget-verify),
 requires a verified repository signature from NuGet.org and exactly one root
 `.signature.p7s`, then compares every other archive path and uncompressed
