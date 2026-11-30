@@ -80,6 +80,44 @@ foreach ($version in @('01.2.3', '1.02.3', '1.2', '1.2.3-', '1.2.3-01', 'v1.2.3'
     if (Test-PluginSemVer $version) { throw "Invalid SemVer was accepted: $version" }
 }
 
+foreach ($case in @(
+    @('1.0.0', '0.9.9', 1), @('0.2.10', '0.2.9', 1), @('1.0.0', '1.0.0-rc.1', 1),
+    @('1.0.0-beta.2', '1.0.0-beta.10', -1), @('1.0.0-alpha', '1.0.0-alpha.1', -1),
+    @('1.0.0-1', '1.0.0-alpha', -1), @('1.0.0+build.2', '1.0.0+build.1', 0))) {
+    Assert-Equal $case[2] (Compare-PluginSemVer $case[0] $case[1]) "SemVer precedence $($case[0]) vs $($case[1])"
+}
+
+$changelog = "# Changelog`n`n## 0.3.0`n`n- New thing.`n`n## 0.2.0`n`n## 0.1.0`n`n- Old thing."
+Assert-Equal '- New thing.' (Get-PluginChangelogSection -Changelog $changelog -Version '0.3.0') 'Changelog section'
+Assert-Equal '' (Get-PluginChangelogSection -Changelog $changelog -Version '0.2.0') 'Empty changelog section'
+Assert-Equal $null (Get-PluginChangelogSection -Changelog $changelog -Version '0.4.0') 'Missing changelog section'
+
+$mcp = @(Get-PluginRegistry | Where-Object key -CEQ 'Server.Mcp')[0]
+$mcpSource = 'plugins/Server.Mcp/src/LANCommander.Community.Server.Mcp/Plugin.cs'
+Assert-Equal 0 @(Get-PluginVersionBumpErrors -Plugin $mcp -ChangedFiles @('README.md', 'plugins/Server.McpOther/x.cs') -BaseVersion '0.2.0' -HeadVersion '0.2.0' -Changelog '').Count 'Unchanged plugin needs no bump'
+Assert-Equal 0 @(Get-PluginVersionBumpErrors -Plugin $mcp -ChangedFiles @($mcpSource) -BaseVersion '0.2.0' -HeadVersion '0.3.0' -Changelog $changelog).Count 'Bumped plugin with changelog'
+Assert-Equal 0 @(Get-PluginVersionBumpErrors -Plugin $mcp -ChangedFiles @($mcpSource) -BaseVersion $null -HeadVersion '0.3.0' -Changelog $changelog).Count 'New plugin with changelog'
+Assert-Equal 1 @(Get-PluginVersionBumpErrors -Plugin $mcp -ChangedFiles @($mcpSource) -BaseVersion '0.3.0' -HeadVersion '0.3.0' -Changelog $changelog).Count 'Changed plugin without bump'
+Assert-Equal 1 @(Get-PluginVersionBumpErrors -Plugin $mcp -ChangedFiles @($mcpSource) -BaseVersion '0.3.0' -HeadVersion '0.2.0' -Changelog "## 0.2.0`n- x").Count 'Changed plugin with lower version'
+Assert-Equal 1 @(Get-PluginVersionBumpErrors -Plugin $mcp -ChangedFiles @($mcpSource) -BaseVersion '0.2.0' -HeadVersion '0.4.0' -Changelog $changelog).Count 'Bumped plugin without changelog section'
+Assert-Equal 1 @(Get-PluginVersionBumpErrors -Plugin $mcp -ChangedFiles @($mcpSource) -BaseVersion '0.1.0' -HeadVersion '0.2.0' -Changelog $changelog).Count 'Bumped plugin with empty changelog section'
+Assert-Equal 1 @(Get-PluginVersionBumpErrors -Plugin $mcp -ChangedFiles @($mcpSource) -BaseVersion '0.2.0' -HeadVersion '0.3.0' -Changelog $null).Count 'Bumped plugin with missing changelog'
+Assert-Equal 2 @(Get-PluginVersionBumpErrors -Plugin $mcp -ChangedFiles @($mcpSource) -BaseVersion '0.2.0' -HeadVersion '0.2.0' -Changelog $null).Count 'Neither bump nor changelog'
+
+$exempt = @(
+    'plugins/Server.Mcp/README.md', 'plugins/Server.Mcp/CHANGELOG.MD', 'plugins/Server.Mcp/docs/guide.md',
+    'plugins/Server.Mcp/tests/setup.test.mjs',
+    'plugins/Server.Mcp/tests/LANCommander.Community.Server.Mcp.Tests/ToolTests.cs',
+    'plugins/Server.Mcp/LANCommander.Community.Server.Mcp.Host.Tests/Fixtures/a.json')
+Assert-Equal 0 @(Get-PluginVersionedChanges -Plugin $mcp -ChangedFiles $exempt).Count 'Markdown and test changes are exempt'
+Assert-Equal 0 @(Get-PluginVersionBumpErrors -Plugin $mcp -ChangedFiles $exempt -BaseVersion '0.2.0' -HeadVersion '0.2.0' -Changelog $null).Count 'Exempt-only change needs no bump'
+$versioned = @(
+    $mcpSource, 'plugins/Server.Mcp/version.txt', 'plugins/Server.Mcp/eng/Test-Package.ps1',
+    'plugins/Server.Mcp/src/LANCommander.Community.Server.Mcp/Pages/setup.mjs',
+    'plugins/Server.Mcp/src/LANCommander.Community.Server.Mcp/TestsHelper.cs')
+Assert-Equal $versioned.Count @(Get-PluginVersionedChanges -Plugin $mcp -ChangedFiles $versioned).Count 'Non-test, non-markdown changes require a bump'
+Assert-Equal 1 @(Get-PluginVersionBumpErrors -Plugin $mcp -ChangedFiles @($exempt + $mcpSource) -BaseVersion '0.3.0' -HeadVersion '0.3.0' -Changelog $changelog).Count 'Mixed change still requires a bump'
+
 Assert-Fails { Resolve-PluginSelection -Plugins @('Server.Unknown') } 'Unknown component'
 Assert-Fails { Resolve-PluginSelection -Plugins @('Server.Mcp', 'Server.Mcp') } 'Duplicate component'
 Assert-Fails { Resolve-PluginSelection -Tag 'server-mcp-v0.2.0' } 'Tag/version mismatch'

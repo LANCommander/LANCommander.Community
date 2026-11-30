@@ -48,6 +48,109 @@ function Test-PluginSemVer {
     return $true
 }
 
+function Compare-PluginSemVer {
+    param(
+        [Parameter(Mandatory)][string] $Left,
+        [Parameter(Mandatory)][string] $Right
+    )
+
+    foreach ($version in @($Left, $Right)) {
+        if (-not (Test-PluginSemVer $version)) { throw "Invalid SemVer '$version'." }
+    }
+
+    # SemVer 2.0.0 precedence: build metadata is ignored.
+    $leftCore, $leftPre = ($Left -split '\+', 2)[0] -split '-', 2
+    $rightCore, $rightPre = ($Right -split '\+', 2)[0] -split '-', 2
+    $leftParts = @($leftCore.Split('.') | ForEach-Object { [bigint]::Parse($_) })
+    $rightParts = @($rightCore.Split('.') | ForEach-Object { [bigint]::Parse($_) })
+    for ($i = 0; $i -lt 3; $i++) {
+        $result = $leftParts[$i].CompareTo($rightParts[$i])
+        if ($result -ne 0) { return [Math]::Sign($result) }
+    }
+
+    if (-not $leftPre -and -not $rightPre) { return 0 }
+    if (-not $leftPre) { return 1 }
+    if (-not $rightPre) { return -1 }
+
+    $leftIds = $leftPre.Split('.')
+    $rightIds = $rightPre.Split('.')
+    for ($i = 0; $i -lt [Math]::Min($leftIds.Count, $rightIds.Count); $i++) {
+        $leftNumeric = $leftIds[$i] -match '^[0-9]+$'
+        $rightNumeric = $rightIds[$i] -match '^[0-9]+$'
+        if ($leftNumeric -and $rightNumeric) {
+            $result = [bigint]::Parse($leftIds[$i]).CompareTo([bigint]::Parse($rightIds[$i]))
+        }
+        elseif ($leftNumeric) { $result = -1 }
+        elseif ($rightNumeric) { $result = 1 }
+        else { $result = [string]::CompareOrdinal($leftIds[$i], $rightIds[$i]) }
+        if ($result -ne 0) { return [Math]::Sign($result) }
+    }
+    return [Math]::Sign($leftIds.Count.CompareTo($rightIds.Count))
+}
+
+function Get-PluginChangelogSection {
+    param(
+        [Parameter(Mandatory)][AllowEmptyString()][string] $Changelog,
+        [Parameter(Mandatory)][string] $Version
+    )
+
+    $section = [System.Collections.Generic.List[string]]::new()
+    $found = $false
+    foreach ($line in $Changelog -split "\r?\n") {
+        if ($line -ceq "## $Version") { $found = $true; continue }
+        if ($found -and $line -match '^##\s+') { break }
+        if ($found) { $section.Add($line) }
+    }
+    if (-not $found) { return $null }
+    return ($section -join "`n").Trim()
+}
+
+function Get-PluginVersionedChanges {
+    # Files under the component directory that require a version bump.
+    # Markdown files and test projects/directories are exempt.
+    param(
+        [Parameter(Mandatory)] $Plugin,
+        [Parameter(Mandatory)][AllowEmptyCollection()][string[]] $ChangedFiles
+    )
+
+    $pluginDirectory = ($Plugin.versionFile -replace '[^/]+$', '')
+    return @($ChangedFiles | Where-Object {
+        $_.StartsWith($pluginDirectory, [StringComparison]::Ordinal) -and
+        $_ -notmatch '(?i)\.md$' -and
+        $_.Substring($pluginDirectory.Length) -notmatch '(?i)(^|/)(tests?|[^/]+\.Tests)/'
+    })
+}
+
+function Get-PluginVersionBumpErrors {
+    param(
+        [Parameter(Mandatory)] $Plugin,
+        [Parameter(Mandatory)][AllowEmptyCollection()][string[]] $ChangedFiles,
+        [AllowNull()][AllowEmptyString()][string] $BaseVersion,
+        [AllowNull()][AllowEmptyString()][string] $HeadVersion,
+        [AllowNull()][AllowEmptyString()][string] $Changelog
+    )
+
+    $pluginDirectory = ($Plugin.versionFile -replace '[^/]+$', '')
+    if (@(Get-PluginVersionedChanges -Plugin $Plugin -ChangedFiles $ChangedFiles).Count -eq 0) { return @() }
+
+    $errors = [System.Collections.Generic.List[string]]::new()
+    $changelogPath = $pluginDirectory + 'CHANGELOG.md'
+    if (-not $HeadVersion -or -not (Test-PluginSemVer $HeadVersion)) {
+        $errors.Add("$($Plugin.key) changed but $($Plugin.versionFile) is missing or not valid SemVer.")
+        return @($errors)
+    }
+    if ($BaseVersion -and (Test-PluginSemVer $BaseVersion) -and (Compare-PluginSemVer $HeadVersion $BaseVersion) -le 0) {
+        $errors.Add("$($Plugin.key) changed but $($Plugin.versionFile) was not bumped (base $BaseVersion, now $HeadVersion). Increase the version.")
+    }
+    if ($null -eq $Changelog) {
+        $errors.Add("$($Plugin.key) changed but $changelogPath does not exist.")
+    }
+    elseif (-not (Get-PluginChangelogSection -Changelog $Changelog -Version $HeadVersion)) {
+        $errors.Add("$($Plugin.key) changed but $changelogPath has no non-empty '## $HeadVersion' section.")
+    }
+    return @($errors)
+}
+
 function Get-PluginVersion {
     param([Parameter(Mandatory)] $Plugin)
 
@@ -155,4 +258,4 @@ function Resolve-PluginSelection {
     return @($selected.ToArray())
 }
 
-Export-ModuleMember -Function Assert-PluginComponentIdentity, Assert-ReleaseSourceCheckout, Assert-ReleaseWorkflowContext, Get-PluginRegistry, Get-PluginVersion, Resolve-PluginSelection, Test-PluginSemVer
+Export-ModuleMember -Function Assert-PluginComponentIdentity, Assert-ReleaseSourceCheckout, Assert-ReleaseWorkflowContext, Compare-PluginSemVer, Get-PluginChangelogSection, Get-PluginRegistry, Get-PluginVersion, Get-PluginVersionBumpErrors, Get-PluginVersionedChanges, Resolve-PluginSelection, Test-PluginSemVer

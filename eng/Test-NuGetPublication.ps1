@@ -147,14 +147,19 @@ try {
     $releasePluginWorkflow = Get-Content -LiteralPath (Join-Path $repositoryRoot '.github/workflows/release-plugin.yml') -Raw
     $nugetJob = [regex]::Match($releasePluginWorkflow, '(?ms)^  publish-nuget-org:\r?\n(?<body>.*?)(?=^  [A-Za-z0-9_-]+:|\z)').Groups['body'].Value
     $skipJob = [regex]::Match($releasePluginWorkflow, '(?ms)^  nuget-org-skipped:\r?\n(?<body>.*?)(?=^  [A-Za-z0-9_-]+:|\z)').Groups['body'].Value
-    if ($releasePluginWorkflow -notmatch "if:\s+needs\.build\.outputs\.nuget_org_eligible == 'true' && needs\.build\.outputs\.nuget_api_key_available == 'true'" -or
-        $nugetJob -notmatch 'NUGET_API_KEY:\s+\$\{\{\s*secrets\.nuget_api_key\s*\}\}' -or
+    $loginIndex = $nugetJob.IndexOf('NuGet/login@')
+    $publishIndex = $nugetJob.IndexOf('Publish-NuGetPackage.ps1')
+    if ($releasePluginWorkflow -notmatch "if:\s+needs\.build\.outputs\.nuget_org_eligible == 'true' && needs\.build\.outputs\.nuget_org_configured == 'true'" -or
+        $nugetJob -notmatch '(?m)^    environment:\s+release\s*$' -or
+        $nugetJob -notmatch 'id-token:\s+write' -or
+        $nugetJob -notmatch 'NUGET_API_KEY:\s+\$\{\{\s*steps\.nuget-login\.outputs\.NUGET_API_KEY\s*\}\}' -or
+        $loginIndex -lt 0 -or $publishIndex -lt $loginIndex -or
         $nugetJob -notmatch "ref:\s*\$\{\{\s*github\.event_name == 'workflow_dispatch' && github\.sha \|\| inputs\.tag\s*\}\}" -or
         $nugetJob -notmatch 'Publish-NuGetPackage\.ps1.*-Publish' -or
         $nugetJob -notmatch 'actions/download-artifact@' -or
-        $nugetJob -match 'environment:|packages:\s+write|dotnet pack|Validate-Plugin\.ps1' -or
-        $skipJob -notmatch 'NUGET_API_KEY repository secret is not configured') {
-        throw 'NuGet.org must be automatically selected only for eligible packages with a configured API key, or report its intentional skip; recovery uses the main publisher commit.'
+        $nugetJob -match 'secrets\.|packages:\s+write|dotnet pack|Validate-Plugin\.ps1' -or
+        $skipJob -notmatch 'NUGET_USER repository variable for trusted publishing is not configured') {
+        throw 'NuGet.org must be automatically selected only for eligible packages when trusted publishing is configured, obtain its key via NuGet/login in the release environment immediately before publishing, or report its intentional skip; recovery uses the main publisher commit.'
     }
     Assert-ReleaseWorkflowContext -Tag $testTag -Repository 'LANCommander/LANCommander.Community' `
         -ExpectedRepository 'LANCommander/LANCommander.Community' -Actions 'true' `

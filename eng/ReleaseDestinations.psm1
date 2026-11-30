@@ -3,7 +3,8 @@ Import-Module (Join-Path $PSScriptRoot 'PluginRelease.psm1') -Force
 function Get-ReleaseDestinationPlan {
     param(
         [Parameter(Mandatory)][string] $Plugin,
-        [Parameter(Mandatory)][bool] $NuGetApiKeyAvailable
+        # True when NuGet.org trusted publishing is configured (NUGET_USER repository variable is set).
+        [Parameter(Mandatory)][bool] $NuGetOrgConfigured
     )
 
     $component = @(Get-PluginRegistry | Where-Object key -CEQ $Plugin)
@@ -24,11 +25,11 @@ function Get-ReleaseDestinationPlan {
         artifactFormat = $component.artifactFormat
         githubPackagesEligible = $component.githubPackagesEligible
         nugetOrgEligible = $component.nugetOrgEligible
-        nugetApiKeyAvailable = $NuGetApiKeyAvailable
+        nugetOrgConfigured = $NuGetOrgConfigured
         publishToGitHubPackages = $component.githubPackagesEligible
-        publishToNuGetOrg = $component.nugetOrgEligible -and $NuGetApiKeyAvailable
-        nugetOrgSkipReason = if ($component.nugetOrgEligible -and -not $NuGetApiKeyAvailable) {
-            'NUGET_API_KEY is not configured; NuGet.org publishing is intentionally skipped.'
+        publishToNuGetOrg = $component.nugetOrgEligible -and $NuGetOrgConfigured
+        nugetOrgSkipReason = if ($component.nugetOrgEligible -and -not $NuGetOrgConfigured) {
+            'NUGET_USER is not configured for NuGet.org trusted publishing; NuGet.org publishing is intentionally skipped.'
         }
         elseif (-not $component.nugetOrgEligible) {
             "$Plugin artifact format '$($component.artifactFormat)' is not eligible for NuGet.org."

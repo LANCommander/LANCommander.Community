@@ -17,26 +17,28 @@ $releaseWorkflow = Get-Content -LiteralPath (Join-Path $repositoryRoot '.github/
 $callerWorkflow = Get-Content -LiteralPath (Join-Path $repositoryRoot '.github/workflows/release.yml') -Raw
 $launcherJob = [regex]::Match($callerWorkflow, '(?ms)^  launcher-mqtt:\r?\n(?<body>.*?)(?=^  [A-Za-z0-9_-]+:|\z)').Groups['body'].Value
 if ($launcherJob -notmatch 'packages:\s+write' -or
-    $launcherJob -notmatch 'nuget_api_key:\s+\$\{\{\s*secrets\.NUGET_API_KEY\s*\}\}' -or
+    $launcherJob -notmatch 'id-token:\s+write' -or
+    $launcherJob -match 'secrets:|nuget_api_key' -or
     $launcherJob -notmatch 'uses:\s+\./\.github/workflows/release-plugin\.yml') {
-    throw 'Launcher releases must use the shared workflow with package permissions and optional NuGet.org key forwarding.'
+    throw 'Launcher releases must use the shared workflow with package and OIDC permissions and no forwarded NuGet.org secret.'
 }
-$nugetKeyJob = [regex]::Match($releaseWorkflow, '(?ms)^  nuget-key:\r?\n(?<body>.*?)(?=^  [A-Za-z0-9_-]+:|\z)').Groups['body'].Value
+$trustedPublishingJob = [regex]::Match($releaseWorkflow, '(?ms)^  nuget-trusted-publishing:\r?\n(?<body>.*?)(?=^  [A-Za-z0-9_-]+:|\z)').Groups['body'].Value
 $buildJob = [regex]::Match($releaseWorkflow, '(?ms)^  build:\r?\n(?<body>.*?)(?=^  [A-Za-z0-9_-]+:|\z)').Groups['body'].Value
 if ($releaseWorkflow -notmatch 'workflow_call:' -or
-    $releaseWorkflow -notmatch 'nuget_api_key:\s*\r?\n\s+required:\s+false' -or
-    $nugetKeyJob -notmatch 'NUGET_API_KEY:\s+\$\{\{\s*secrets\.nuget_api_key\s*\}\}' -or
-    $nugetKeyJob -notmatch 'available=true' -or $nugetKeyJob -notmatch 'available=false' -or
-    $buildJob -match 'secrets\.nuget_api_key|NUGET_API_KEY:\s+' -or
-    $buildJob -notmatch 'NUGET_API_KEY_AVAILABLE:\s+\$\{\{\s*needs\.nuget-key\.outputs\.available\s*\}\}' -or
+    $releaseWorkflow -cmatch 'secrets\.nuget_api_key|nuget_api_key:|secrets\.NUGET_API_KEY' -or
+    $trustedPublishingJob -notmatch 'NUGET_USER:\s+\$\{\{\s*vars\.NUGET_USER\s*\}\}' -or
+    $trustedPublishingJob -notmatch 'permissions:\s*\{\}' -or
+    $trustedPublishingJob -notmatch 'configured=true' -or $trustedPublishingJob -notmatch 'configured=false' -or
+    $buildJob -match 'NUGET_API_KEY|id-token' -or
+    $buildJob -notmatch 'NUGET_ORG_CONFIGURED:\s+\$\{\{\s*needs\.nuget-trusted-publishing\.outputs\.configured\s*\}\}' -or
     $releaseWorkflow -notmatch "if:\s+needs\.build\.outputs\.github_packages_eligible == 'true'" -or
-    $releaseWorkflow -notmatch "if:\s+needs\.build\.outputs\.nuget_org_eligible == 'true' && needs\.build\.outputs\.nuget_api_key_available == 'true'" -or
-    $releaseWorkflow -notmatch "if:\s+needs\.build\.outputs\.nuget_org_eligible == 'true' && needs\.build\.outputs\.nuget_api_key_available != 'true'" -or
+    $releaseWorkflow -notmatch "if:\s+needs\.build\.outputs\.nuget_org_eligible == 'true' && needs\.build\.outputs\.nuget_org_configured == 'true'" -or
+    $releaseWorkflow -notmatch "if:\s+needs\.build\.outputs\.nuget_org_eligible == 'true' && needs\.build\.outputs\.nuget_org_configured != 'true'" -or
     $releaseWorkflow -notmatch 'artifact_name:\s+\$\{\{\s*steps\.destinations\.outputs\.artifact_name\s*\}\}' -or
     $releaseWorkflow -notmatch 'name:\s+\$\{\{\s*needs\.build\.outputs\.artifact_name\s*\}\}' -or
     $releaseWorkflow -notmatch 'RELEASE_ARTIFACT_NAME:\s+plugin-release-\$\{\{\s*inputs\.plugin\s*\}\}-\$\{\{\s*github\.run_id\s*\}\}-\$\{\{\s*github\.run_attempt\s*\}\}' -or
-    $releaseWorkflow -match '^\s*environment:\s*$') {
-    throw 'The tag release must share one validated artifact and automatically gate feeds on registry eligibility and token availability.'
+    @([regex]::Matches($releaseWorkflow, '(?m)^\s+environment:')).Count -ne 1) {
+    throw 'The tag release must share one validated artifact and automatically gate feeds on registry eligibility and trusted publishing configuration.'
 }
 foreach ($job in @('publish-github-packages', 'publish-nuget-org')) {
     $body = [regex]::Match($releaseWorkflow, "(?ms)^  ${job}:\r?\n(?<body>.*?)(?=^  [A-Za-z0-9_-]+:|\z)").Groups['body'].Value
@@ -49,45 +51,56 @@ if ($githubJob -notmatch 'packages:\s+write' -or $githubJob -notmatch "contents:
     throw 'GitHub Packages credentials must be limited to the package job and must not depend on a NuGet.org key.'
 }
 $nugetJob = [regex]::Match($releaseWorkflow, '(?ms)^  publish-nuget-org:\r?\n(?<body>.*?)(?=^  [A-Za-z0-9_-]+:|\z)').Groups['body'].Value
-if ($nugetJob -notmatch 'NUGET_API_KEY:\s+\$\{\{\s*secrets\.nuget_api_key\s*\}\}' -or $nugetJob -match 'packages:\s+write|environment:') {
-    throw 'NuGet.org must use the optional API key only in its package publishing job without an extra environment gate.'
+if ($nugetJob -notmatch '(?m)^    environment:\s+release\s*$' -or
+    $nugetJob -notmatch 'id-token:\s+write' -or
+    $nugetJob -notmatch 'uses:\s+NuGet/login@[0-9a-f]{40}\b' -or
+    $nugetJob -notmatch 'user:\s+\$\{\{\s*vars\.NUGET_USER\s*\}\}' -or
+    $nugetJob -notmatch 'NUGET_API_KEY:\s+\$\{\{\s*steps\.nuget-login\.outputs\.NUGET_API_KEY\s*\}\}' -or
+    $nugetJob -match 'secrets\.|packages:\s+write') {
+    throw 'NuGet.org must use trusted publishing (OIDC via NuGet/login) in the release environment, only in its package publishing job.'
 }
-if ($callerWorkflow -notmatch 'nuget_api_key:\s+\$\{\{\s*secrets\.NUGET_API_KEY\s*\}\}' -or
-    $callerWorkflow -notmatch 'server-quake3:' -or
-    $releaseWorkflow -match '(?s)publish-nuget-org:.*?NUGET_API_KEY.*?publish-github-packages:') {
-    throw 'The tag caller must pass the optional key to the reusable workflow without coupling the feeds.'
+foreach ($job in @('nuget-trusted-publishing', 'build', 'publish', 'publish-github-packages', 'nuget-org-skipped', 'nuget-org-not-eligible')) {
+    $body = [regex]::Match($releaseWorkflow, "(?ms)^  ${job}:\r?\n(?<body>.*?)(?=^  [A-Za-z0-9_-]+:|\z)").Groups['body'].Value
+    if ($body -match 'id-token|environment:') {
+        throw "$job must not request OIDC tokens or the release environment; only publish-nuget-org may."
+    }
+}
+if ($callerWorkflow -match 'secrets:|NUGET_API_KEY' -or
+    @([regex]::Matches($callerWorkflow, 'id-token:\s+write')).Count -ne 4 -or
+    $callerWorkflow -notmatch 'server-quake3:') {
+    throw 'The tag caller must grant the OIDC permission ceiling to every component job and forward no NuGet.org secret.'
 }
 if ((Test-Path -LiteralPath (Join-Path $repositoryRoot '.github/workflows/publish-nuget.yml')) -or
     (Test-Path -LiteralPath (Join-Path $repositoryRoot '.github/workflows/publish-github-packages.yml'))) {
     throw 'Separate manual feed publication workflows must not remain.'
 }
 
-$serverWithoutKey = Get-ReleaseDestinationPlan -Plugin Server.Mcp -NuGetApiKeyAvailable $false
-if (-not $serverWithoutKey.publishToGitHubPackages -or $serverWithoutKey.publishToNuGetOrg -or
-    $serverWithoutKey.nugetOrgSkipReason -notmatch 'intentionally skipped') {
-    throw 'Server releases must always select GitHub Packages and report the missing-key NuGet.org skip.'
+$serverUnconfigured = Get-ReleaseDestinationPlan -Plugin Server.Mcp -NuGetOrgConfigured $false
+if (-not $serverUnconfigured.publishToGitHubPackages -or $serverUnconfigured.publishToNuGetOrg -or
+    $serverUnconfigured.nugetOrgSkipReason -notmatch 'intentionally skipped') {
+    throw 'Server releases must always select GitHub Packages and report the unconfigured NuGet.org skip.'
 }
-$serverWithKey = Get-ReleaseDestinationPlan -Plugin Server.RecompCatalog -NuGetApiKeyAvailable $true
-if (-not $serverWithKey.publishToGitHubPackages -or -not $serverWithKey.publishToNuGetOrg) {
-    throw 'A server release with a NuGet.org key must target both package feeds.'
+$serverConfigured = Get-ReleaseDestinationPlan -Plugin Server.RecompCatalog -NuGetOrgConfigured $true
+if (-not $serverConfigured.publishToGitHubPackages -or -not $serverConfigured.publishToNuGetOrg) {
+    throw 'A server release with NuGet.org configured must target both package feeds.'
 }
-$quakeWithKey = Get-ReleaseDestinationPlan -Plugin Server.Quake3 -NuGetApiKeyAvailable $true
-if (-not $quakeWithKey.publishToGitHubPackages -or -not $quakeWithKey.publishToNuGetOrg) {
+$quakeConfigured = Get-ReleaseDestinationPlan -Plugin Server.Quake3 -NuGetOrgConfigured $true
+if (-not $quakeConfigured.publishToGitHubPackages -or -not $quakeConfigured.publishToNuGetOrg) {
     throw 'Quake3 nupkg must remain eligible for both package feeds.'
 }
-$launcherWithKey = Get-ReleaseDestinationPlan -Plugin Launcher.MQTT -NuGetApiKeyAvailable $true
-if ($launcherWithKey.artifactFormat -cne 'nupkg' -or
-    -not $launcherWithKey.publishToGitHubPackages -or
-    -not $launcherWithKey.publishToNuGetOrg) {
-    throw 'Launcher NuGet releases with a key must select both feeds.'
+$launcherConfigured = Get-ReleaseDestinationPlan -Plugin Launcher.MQTT -NuGetOrgConfigured $true
+if ($launcherConfigured.artifactFormat -cne 'nupkg' -or
+    -not $launcherConfigured.publishToGitHubPackages -or
+    -not $launcherConfigured.publishToNuGetOrg) {
+    throw 'Launcher NuGet releases with NuGet.org configured must select both feeds.'
 }
-$launcherWithoutKey = Get-ReleaseDestinationPlan -Plugin Launcher.MQTT -NuGetApiKeyAvailable $false
-if (-not $launcherWithoutKey.publishToGitHubPackages -or $launcherWithoutKey.publishToNuGetOrg -or
-    $launcherWithoutKey.nugetOrgSkipReason -notmatch 'intentionally skipped') {
-    throw 'Launcher releases without a key must select GitHub Packages and report the NuGet.org skip.'
+$launcherUnconfigured = Get-ReleaseDestinationPlan -Plugin Launcher.MQTT -NuGetOrgConfigured $false
+if (-not $launcherUnconfigured.publishToGitHubPackages -or $launcherUnconfigured.publishToNuGetOrg -or
+    $launcherUnconfigured.nugetOrgSkipReason -notmatch 'intentionally skipped') {
+    throw 'Launcher releases without NuGet.org configured must select GitHub Packages and report the NuGet.org skip.'
 }
 Assert-Fails {
-    Get-ReleaseDestinationPlan -Plugin Server.Unknown -NuGetApiKeyAvailable $true
+    Get-ReleaseDestinationPlan -Plugin Server.Unknown -NuGetOrgConfigured $true
 } "Unknown release component 'Server.Unknown'." 'Unknown release component'
 
 Write-Output 'Automatic release destination selection tests passed.'

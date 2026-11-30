@@ -27,6 +27,20 @@ jobs:
       - name: Validate Quake core safety tests
         run: dotnet test plugins/Server.Quake3/LANCommander.Community.Server.Quake3.Tests/LANCommander.Community.Server.Quake3.Tests.csproj -c Release --nologo
 
+  version-bump:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Require a version bump and changelog entry for each changed plugin
+        shell: pwsh
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: ./eng/Validate-VersionBump.ps1 -BaseRef $env:BASE_SHA
+
   validate:
     runs-on: ubuntu-latest
     strategy:

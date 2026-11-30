@@ -86,8 +86,8 @@ dotnet pack .\plugins\Server.RecompCatalog\LANCommander.Community.Server.RecompC
 
 Pull request CI validates all components. A component tag publishes this
 package to the repository's GitHub Release and GitHub Packages NuGet feed.
-NuGet.org publication is also automatic when the repository `NUGET_API_KEY`
-secret is configured. See the repository's [plugin release procedure](../../RELEASES.md)
+NuGet.org publication is also automatic when trusted publishing
+is configured. See the repository's [plugin release procedure](../../RELEASES.md)
 for eligibility, permissions, and retry behavior.
 
 ## Build
