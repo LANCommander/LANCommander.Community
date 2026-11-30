@@ -61,6 +61,9 @@ Download a ZIP from the **PR plugin packages** comment, or from the CI run's
 and build manifest. Artifacts expire after seven days; GitHub sign-in and
 repository access are required. Failed attempts can provide packages for
 components that finished validation; the comment shows the overall run result.
+After a partial rerun, the comment links the latest available artifact per plugin
+across the same run's attempts and labels each package's attempt. Rebuilt plugins
+replace their earlier links; plugins not rerun keep their earlier packages.
 Versions remain component-owned and unchanged: these are **untrusted PR builds,
 not releases**, and nothing is published to a feed. Back up installed plugin data
 before trying one; do not assume same-version packages are interchangeable.
@@ -70,8 +73,8 @@ GitHub may require a maintainer to approve a fork's first run. A separate
 `workflow_run` workflow posts or updates the comment using only artifact metadata
 and tooling from its own trusted default-branch commit. It never downloads,
 extracts or executes PR artifacts. It verifies the current PR head/repository
-and excludes stale attempts. If commenting is denied, it reports a warning and
-the CI artifact/job-summary downloads remain available.
+and excludes superseded runs and attempts. If commenting is denied, it reports a
+warning and the CI artifact/job-summary downloads remain available.
 
 The comment workflow must first exist on the default branch. Until this change
 is merged, package links are available from the PR's CI run rather than an
