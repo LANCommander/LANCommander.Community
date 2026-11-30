@@ -77,13 +77,12 @@ public sealed class HostIntegrationTests
     }
 
     [Fact]
-    public async Task ListShowsSubscriptionsWithRowActionsAndConfirmedDelete()
+    public async Task ListShowsSubscriptionsAndSendsTestsFromRowActions()
     {
         using var fixture = new StoreFixture();
         var id = await fixture.Store.SaveAsync(StoreFixture.Edit(), null);
         await using var context = CreateContext(fixture);
         var navigation = context.Services.GetRequiredService<NavigationManager>();
-        var host = context.Render<ComponentHost>();
         var page = context.Render<DiscordPage>();
         page.WaitForAssertion(() => Assert.Contains("Community", page.Markup));
         Assert.Contains(page.FindAll("a"), a => a.TextContent == "Community" &&
@@ -97,15 +96,30 @@ public sealed class HostIntegrationTests
         page.WaitForAssertion(() => Assert.Contains("Send test", page.Markup));
         Button(page, "Send test").Click();
         page.WaitForAssertion(() => Assert.EndsWith($"/{id}/Deliveries", navigation.Uri));
-        Assert.Single((await fixture.Store.GetAsync()).Deliveries);
+        var delivery = Assert.Single((await fixture.Store.GetAsync()).Deliveries);
+        Assert.Equal(id, delivery.SubscriptionId);
+        Assert.Equal(ServerEventTypes.Test, delivery.EventType);
+    }
 
+    [Fact]
+    public async Task DeletingAListSubscriptionRequiresConfirmationAndRemovesHistory()
+    {
+        using var fixture = new StoreFixture();
+        var id = await fixture.Store.SaveAsync(StoreFixture.Edit(), null);
+        await fixture.Store.QueueTestAsync(id);
+        await using var context = CreateContext(fixture);
+        var host = context.Render<ComponentHost>();
+        var page = context.Render<DiscordPage>();
+        page.WaitForAssertion(() => Assert.Contains("Community", page.Markup));
         page.Find("button[aria-label='Actions for Community']").Click();
         page.WaitForAssertion(() => Assert.Contains("Delete", page.Markup));
         Button(page, "Delete").Click();
         host.WaitForAssertion(() => Assert.Contains("A request already in progress cannot be recalled", host.Markup));
         host.FindAll(".lc-dialog-footer button").Single(b => b.TextContent.Trim() == "Delete").Click();
         page.WaitForAssertion(() => Assert.Contains("No Discord subscriptions configured", page.Markup));
-        Assert.Empty((await fixture.Store.GetAsync()).Deliveries);
+        var snapshot = await fixture.Store.GetAsync();
+        Assert.Empty(snapshot.Subscriptions);
+        Assert.Empty(snapshot.Deliveries);
     }
 
     [Fact]

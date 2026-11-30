@@ -16,8 +16,8 @@ not upgrade the host. Newer hosts are not live-tested.
 
 The package and assembly identity is
 `LANCommander.Community.Server.DiscordWebhook`; its stable plugin ID is
-`io.github.lancommander.community.discordwebhook`. The independent initial
-version is **0.1.0-beta.1**, not a claim that it has been published.
+`io.github.lancommander.community.discordwebhook`. The independent version is
+**0.1.0-beta.2**; this does not imply it has been published.
 Package types are `LANCommander.Plugin` and `LANCommander.Plugin.Server`.
 Project filenames provide the SDK-default assembly, namespace and package
 identities. Shared `plugins/Directory.Build.props` reads this component's

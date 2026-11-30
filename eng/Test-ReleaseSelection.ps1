@@ -26,16 +26,16 @@ $quake = @(Resolve-PluginSelection -Tag 'server-quake3-v0.1.0-beta.3')
 Assert-Equal 'Server.Quake3' $quake[0].key 'Quake component-tag selection'
 Assert-Equal '0.1.0-beta.3' $quake[0].version 'Quake independent prerelease'
 Assert-Equal 5 @(Get-PluginRegistry).Count 'Complete component registry'
-$discord = @(Resolve-PluginSelection -Tag 'server-discordwebhook-v0.1.0-beta.1')
+$discord = @(Resolve-PluginSelection -Tag 'server-discordwebhook-v0.1.0-beta.2')
 Assert-Equal 'Server.DiscordWebhook' $discord[0].key 'Discord independent component selection'
-Assert-Equal '0.1.0-beta.1' $discord[0].version 'Discord prerelease version'
+Assert-Equal '0.1.0-beta.2' $discord[0].version 'Discord prerelease version'
 
 $batch = @(Resolve-PluginSelection -Plugins @('Server.Mcp', 'Server.RecompCatalog', 'Launcher.MQTT'))
 Assert-Equal @('Server.Mcp', 'Server.RecompCatalog', 'Launcher.MQTT') @($batch | ForEach-Object key) 'Coordinated LC batch'
 Assert-Equal @('0.2.4', '0.4.5', '0.2.3') @($batch | ForEach-Object version) 'Independent batch versions'
 
 $all = @(Resolve-PluginSelection -Plugins @('Server.Mcp', 'Server.RecompCatalog', 'Launcher.MQTT', 'Server.Quake3', 'Server.DiscordWebhook'))
-Assert-Equal @('0.2.4', '0.4.5', '0.2.3', '0.1.0-beta.3', '0.1.0-beta.1') @($all | ForEach-Object version) 'Five-component independent versions'
+Assert-Equal @('0.2.4', '0.4.5', '0.2.3', '0.1.0-beta.3', '0.1.0-beta.2') @($all | ForEach-Object version) 'Five-component independent versions'
 $quakeMetadata = @(Get-PluginRegistry | Where-Object key -CEQ 'Server.Quake3')[0]
 Assert-Equal '2.2.0-beta.4' $quakeMetadata.minimumHostVersion 'Published Quake host API baseline'
 Assert-Equal '2.2.0-beta.4' $quakeMetadata.hostPackageVersion 'Quake package host baseline'

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-beta.2
 
 - Rebuild the management UI to match LANCommander's webhook settings: a
   subscription table with row actions, and General/Deliveries editor pages using
