@@ -13,27 +13,70 @@ public sealed partial class McpHttpTests
     private static bool IsError(JsonElement response) =>
         response.GetProperty("result").TryGetProperty("isError", out var error) && error.GetBoolean();
 
-    [Fact]
-    public async Task OwnedRecordToolsCarrySafetyAnnotations()
-    {
-        var tools = (await Request("tools/list")).GetProperty("result").GetProperty("tools").EnumerateArray()
+    private async Task<Dictionary<string, JsonElement>> ListTools() =>
+        (await Request("tools/list")).GetProperty("result").GetProperty("tools").EnumerateArray()
             .ToDictionary(x => x.GetProperty("name").GetString()!);
-        foreach (var area in new[] { "action", "script", "save_path", "multiplayer_mode" })
-        {
-            Assert.True(tools[$"list_{area}s"].GetProperty("annotations").GetProperty("readOnlyHint").GetBoolean());
-            Assert.True(tools[$"get_{area}"].GetProperty("annotations").GetProperty("readOnlyHint").GetBoolean());
-            Assert.True(tools[$"update_{area}"].GetProperty("annotations").GetProperty("destructiveHint").GetBoolean());
-            var delete = tools[$"delete_{area}"];
-            Assert.True(delete.GetProperty("annotations").GetProperty("destructiveHint").GetBoolean());
-            Assert.Contains("Obtain explicit user approval", delete.GetProperty("description").GetString());
-        }
-        // Scripts run on clients, possibly elevated: creating one is treated as destructive.
-        Assert.True(tools["create_script"].GetProperty("annotations").GetProperty("destructiveHint").GetBoolean());
-        Assert.Contains("approval", tools["create_script"].GetProperty("description").GetString());
-        foreach (var name in new[] { "list_media", "get_media", "list_archives", "get_archive", "get_key_counts" })
-            Assert.True(tools[name].GetProperty("annotations").GetProperty("readOnlyHint").GetBoolean());
-        Assert.DoesNotContain(tools.Keys, x => x.Contains("delete_media") || x.Contains("delete_archive")
-            || x is "list_keys" or "get_key" or "create_key" or "release_key");
+
+    [Theory]
+    [InlineData("list_actions")]
+    [InlineData("get_action")]
+    [InlineData("list_scripts")]
+    [InlineData("get_script")]
+    [InlineData("list_save_paths")]
+    [InlineData("get_save_path")]
+    [InlineData("list_multiplayer_modes")]
+    [InlineData("get_multiplayer_mode")]
+    [InlineData("list_media")]
+    [InlineData("get_media")]
+    [InlineData("list_archives")]
+    [InlineData("get_archive")]
+    [InlineData("get_key_counts")]
+    public async Task ReadToolsAreReadOnly(string name)
+    {
+        var tools = await ListTools();
+        Assert.True(tools[name].GetProperty("annotations").GetProperty("readOnlyHint").GetBoolean());
+    }
+
+    [Theory]
+    [InlineData("update_action")]
+    [InlineData("update_script")]
+    [InlineData("update_save_path")]
+    [InlineData("update_multiplayer_mode")]
+    [InlineData("delete_action")]
+    [InlineData("delete_script")]
+    [InlineData("delete_save_path")]
+    [InlineData("delete_multiplayer_mode")]
+    // Scripts run on clients, possibly elevated: creating one is treated as destructive.
+    [InlineData("create_script")]
+    public async Task MutatingToolsAreDestructive(string name)
+    {
+        var tools = await ListTools();
+        Assert.True(tools[name].GetProperty("annotations").GetProperty("destructiveHint").GetBoolean());
+    }
+
+    [Theory]
+    [InlineData("delete_action", "Obtain explicit user approval")]
+    [InlineData("delete_script", "Obtain explicit user approval")]
+    [InlineData("delete_save_path", "Obtain explicit user approval")]
+    [InlineData("delete_multiplayer_mode", "Obtain explicit user approval")]
+    [InlineData("create_script", "approval")]
+    public async Task RiskyToolsAskForApproval(string name, string expected)
+    {
+        var tools = await ListTools();
+        Assert.Contains(expected, tools[name].GetProperty("description").GetString());
+    }
+
+    [Theory]
+    [InlineData("delete_media")]
+    [InlineData("delete_archive")]
+    [InlineData("list_keys")]
+    [InlineData("get_key")]
+    [InlineData("create_key")]
+    [InlineData("release_key")]
+    public async Task UnsafeAssetToolsAreNotExposed(string name)
+    {
+        var tools = await ListTools();
+        Assert.DoesNotContain(name, tools.Keys);
     }
 
     [Fact]
