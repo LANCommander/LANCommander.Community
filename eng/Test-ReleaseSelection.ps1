@@ -25,14 +25,17 @@ Assert-Equal '0.2.3' $tag[0].version 'Component-tag SemVer'
 $quake = @(Resolve-PluginSelection -Tag 'server-quake3-v0.1.0-beta.3')
 Assert-Equal 'Server.Quake3' $quake[0].key 'Quake component-tag selection'
 Assert-Equal '0.1.0-beta.3' $quake[0].version 'Quake independent prerelease'
-Assert-Equal 4 @(Get-PluginRegistry).Count 'Complete component registry'
+Assert-Equal 5 @(Get-PluginRegistry).Count 'Complete component registry'
+$discord = @(Resolve-PluginSelection -Tag 'server-discordwebhook-v0.1.0-beta.1')
+Assert-Equal 'Server.DiscordWebhook' $discord[0].key 'Discord independent component selection'
+Assert-Equal '0.1.0-beta.1' $discord[0].version 'Discord prerelease version'
 
 $batch = @(Resolve-PluginSelection -Plugins @('Server.Mcp', 'Server.RecompCatalog', 'Launcher.MQTT'))
 Assert-Equal @('Server.Mcp', 'Server.RecompCatalog', 'Launcher.MQTT') @($batch | ForEach-Object key) 'Coordinated LC batch'
 Assert-Equal @('0.2.4', '0.4.5', '0.2.3') @($batch | ForEach-Object version) 'Independent batch versions'
 
-$all = @(Resolve-PluginSelection -Plugins @('Server.Mcp', 'Server.RecompCatalog', 'Launcher.MQTT', 'Server.Quake3'))
-Assert-Equal @('0.2.4', '0.4.5', '0.2.3', '0.1.0-beta.3') @($all | ForEach-Object version) 'Four-component independent versions'
+$all = @(Resolve-PluginSelection -Plugins @('Server.Mcp', 'Server.RecompCatalog', 'Launcher.MQTT', 'Server.Quake3', 'Server.DiscordWebhook'))
+Assert-Equal @('0.2.4', '0.4.5', '0.2.3', '0.1.0-beta.3', '0.1.0-beta.1') @($all | ForEach-Object version) 'Five-component independent versions'
 $quakeMetadata = @(Get-PluginRegistry | Where-Object key -CEQ 'Server.Quake3')[0]
 Assert-Equal '2.2.0-beta.4' $quakeMetadata.minimumHostVersion 'Published Quake host API baseline'
 Assert-Equal '2.2.0-beta.4' $quakeMetadata.hostPackageVersion 'Quake package host baseline'
@@ -140,7 +143,7 @@ try {
     $extra.packageId = $extra.assemblyName = $extra.rootNamespace = 'LANCommander.Community.Server.Example'
     $registry.plugins += $extra
     $registry | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $fixtureRoot 'eng/plugins.json')
-    Assert-Equal 5 @(Get-FixturePluginRegistry).Count 'Registry accepts a new canonical component without editing an allowlist'
+    Assert-Equal (@(Get-PluginRegistry).Count + 1) @(Get-FixturePluginRegistry).Count 'Registry accepts a new canonical component without editing an allowlist'
     $extra.tagPrefix = $registry.plugins[0].tagPrefix
     $registry | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $fixtureRoot 'eng/plugins.json')
     Assert-Fails { Get-FixturePluginRegistry } 'Registry rejects ambiguous tag prefixes'

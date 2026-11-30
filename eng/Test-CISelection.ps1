@@ -14,6 +14,8 @@ Assert-Selection @() @() 'Empty change set'
 Assert-Selection @('README.md', 'CONTRIBUTING.md', '.github/skills/plugin-maintenance/SKILL.md') @() 'Non-packaged docs'
 Assert-Selection @('plugins/Server.Mcp/README.md', 'plugins/Server.Mcp/src/removed.cs') @('Server.Mcp') 'Component docs and deleted code'
 Assert-Selection @('plugins\Launcher.MQTT\src\changed.cs') @('Launcher.MQTT') 'Windows path'
+Assert-Selection @('plugins/Server.DiscordWebhook/src/LANCommander.Community.Server.DiscordWebhook/DiscordPlugin.cs',
+    'plugins/Server.DiscordWebhook/tests/LANCommander.Community.Server.DiscordWebhook.Tests/HostIntegrationTests.cs') @('Server.DiscordWebhook') 'Discord source and tests route to its PR package'
 Assert-Selection @('plugins/Server.Mcp/version.txt', 'plugins/Server.Quake3/CHANGELOG.md') @('Server.Quake3', 'Server.Mcp') 'Multiple components in registry order'
 foreach ($path in @('Directory.Build.props', 'Directory.Packages.props', 'global.json', 'NuGet.Config',
     'plugins/Directory.Build.props', 'eng/plugins.json', 'eng/Validate-Plugin.ps1',

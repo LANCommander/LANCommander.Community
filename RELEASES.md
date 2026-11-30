@@ -27,6 +27,7 @@ original-artifact recovery still use the same checked bytes without rebuilding.
 | `Server.RecompCatalog` | `plugins/Server.RecompCatalog/version.txt` | `plugins/Server.RecompCatalog/CHANGELOG.md` | `server-recompcatalog-v<version>` | `LANCommander.Community.Server.RecompCatalog.<version>.nupkg` | GitHub Packages; NuGet.org if trusted publishing is configured |
 | `Server.Quake3` | `plugins/Server.Quake3/version.txt` | `plugins/Server.Quake3/CHANGELOG.md` | `server-quake3-v<version>` | `LANCommander.Community.Server.Quake3.<version>.nupkg` | GitHub Packages; NuGet.org if trusted publishing is configured |
 | `Launcher.MQTT` | `plugins/Launcher.MQTT/version.txt` | `plugins/Launcher.MQTT/CHANGELOG.md` | `launcher-mqtt-v<version>` | `LANCommander.Community.Launcher.MQTT.<version>.nupkg` | GitHub Packages; NuGet.org if trusted publishing is configured |
+| `Server.DiscordWebhook` | `plugins/Server.DiscordWebhook/version.txt` | `plugins/Server.DiscordWebhook/CHANGELOG.md` | `server-discordwebhook-v<version>` | `LANCommander.Community.Server.DiscordWebhook.<version>.nupkg` | GitHub Packages; NuGet.org if trusted publishing is configured |
 
 Use complete SemVer in `version.txt`, including prerelease identifiers when
 applicable. The tag must contain that exact version, and the changelog must
@@ -198,7 +199,7 @@ There is one release process: the component tag workflow creates the GitHub
 Release and publishes eligible `.nupkg` components to package feeds. There are
 no separate manual feed-dispatch workflows.
 
-`eng/plugins.json` explicitly identifies feed-eligible components. All four
+`eng/plugins.json` explicitly identifies feed-eligible components. All five
 `.nupkg` components publish to GitHub Packages on every successful
 component release. NuGet.org publication uses
 [trusted publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing)
@@ -230,6 +231,7 @@ To enable NuGet.org for future tag releases, a maintainer should:
    - `LANCommander.Community.Server.RecompCatalog`
    - `LANCommander.Community.Server.Quake3`
    - `LANCommander.Community.Launcher.MQTT`
+   - `LANCommander.Community.Server.DiscordWebhook`
 2. In GitHub, create the `release` environment. Its deployment branch/tag
    policy must allow the component release tags (`server-*-v*`,
    `launcher-*-v*`) and `main` (used by recovery dispatches); restricting it
@@ -264,10 +266,12 @@ has `contents: write`. Callers in `release.yml` grant `id-token: write` as the
 ceiling for the reusable workflow.
 `RepositoryUrl` in the plugin packages points to
 `https://github.com/LANCommander/LANCommander.Community`, linking packages to
-the repository. After a first authorized GitHub Packages publication,
-maintainers should review package visibility and repository access settings;
-new packages may default to private, and public distribution must be
-intentionally enabled in GitHub's package settings.
+the repository. Existing package metadata and released artifacts remain
+unchanged. Publication guards target only the canonical `LANCommander` owner.
+After a first authorized GitHub Packages publication, maintainers should
+review package visibility and repository access settings; new packages may
+default to private, and public distribution must be intentionally enabled in
+GitHub's package settings.
 
 ### Package discovery and eligibility
 
