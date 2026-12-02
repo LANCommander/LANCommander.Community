@@ -1,0 +1,241 @@
+@page "/Plugins/DiscordWebhooks/Add"
+@page "/Plugins/DiscordWebhooks/{id:guid}"
+@page "/Plugins/DiscordWebhooks/{id:guid}/General"
+@attribute [PluginAccess(PluginAccessLevel.Administrator)]
+@implements IDisposable
+@inject DiscordAdministration Administration
+@inject NavigationManager Navigation
+@inject NotificationService Notifications
+@inject ILogger<General> Logger
+
+<PageTitle>@(_subscription?.Name ?? "New subscription") - Discord webhooks</PageTitle>
+<DiscordEditView Id="@(_subscription?.Id ?? Id)" Subscription="_subscription" Loading="_loading">
+    <HeaderExtra>
+        @if (_edit != null)
+        {
+            @if (_dirty)
+            {
+                <span class="edit-unsaved" role="status"><span class="edit-unsaved-dot" aria-hidden="true"></span>Unsaved changes</span>
+            }
+            <Button Disabled="@(!_dirty || _saving)" OnClick="LoadAsync">Discard</Button>
+            <Button Primary Loading="_saving" OnClick="SaveAsync">Save</Button>
+        }
+    </HeaderExtra>
+    <ChildContent>
+        @if (_loadError is not null)
+        {
+            <Alert Danger Title="The subscription could not be loaded">
+                <p>@_loadError</p>
+                <Button OnClick="LoadAsync">Retry</Button>
+            </Alert>
+        }
+        else if (_edit == null)
+        {
+            <NotFound SubTitle="This Discord subscription no longer exists." />
+        }
+        else
+        {
+            <Form @ref="_form" Model="_edit" OnSubmit="SaveAsync" OnFieldChanged="_ => _dirty = true" Loading="_saving" Class="edit-form">
+                <div class="edit-form-pair">
+                    <FormItem Label="Name" Required Help="1-100 characters.">
+                        <TextInput @bind-Value="_edit.Name" MaxLength="100" />
+                    </FormItem>
+                    <FormItem Label="Webhook URL" Required="IsNew"
+                              Help="@(IsNew ? "HTTPS Discord incoming webhook URL. Treated as a secret: it is stored encrypted and never shown again." : "Leave blank to keep the saved URL. Saved URLs are never shown.")">
+                        <PasswordInput @bind-Value="_edit.WebhookUrl" NewPassword
+                                       Placeholder="@(IsNew ? "https://discord.com/api/webhooks/..." : "Saved URL hidden")" />
+                    </FormItem>
+                </div>
+                <Switch @bind-Value="_edit.Enabled" Class="edit-form-switch">
+                    <span class="edit-form-switch-title">Enabled</span>
+                    <span class="edit-form-switch-help">Post matching events to this Discord channel. Failed deliveries retry automatically.</span>
+                </Switch>
+                <FormItem Label="Event types" Help="Search for server and launcher events to add them. Remove a tag to stop posting that event.">
+                    <TagsInput TItem="string" Items="ServerEventTypes.All" Values="_edit.EventTypes" ValuesChanged="EventTypesChanged"
+                               Text="type => type" Placeholder="Add an event..." Disabled="_saving" />
+                </FormItem>
+
+                <Divider Class="edit-form-divider" />
+
+                <FormItem Label="Message content (optional)"
+                          Help="Fixed text posted above the embed; tokens are not expanded here. Mentions are disabled.">
+                    <TextArea @bind-Value="_edit.Content" Rows="3" MaxLength="1000" Counter />
+                </FormItem>
+                <Switch @bind-Value="_edit.FriendlyMessage" Class="edit-form-switch">
+                    <span class="edit-form-switch-title">Friendly event message</span>
+                    <span class="edit-form-switch-help">Add a readable message with game titles, player usernames and server names. These names will be shared with Discord.</span>
+                </Switch>
+                @if (_edit.FriendlyMessage)
+                {
+                    <FormItem Label="Event message template (optional)"
+                              Help="Leave blank for an event-specific default, such as a player launching a game. Up to 1000 characters and 20 tokens. Use {{ and }} for literal braces.">
+                        <TextArea @bind-Value="_edit.MessageTemplate" Rows="3" MaxLength="1000" Counter />
+                    </FormItem>
+                    <Typography Secondary>Tokens: @string.Join(", ", DiscordTemplates.Tokens.Select(t => "{" + t + "}")). Names are escaped and bounded; missing values show Unknown game/player/server/resource. Other payload data is never exposed.</Typography>
+                    <Typography Secondary>One custom template applies to every selected event; use separate subscriptions for different custom messages. The embed still includes event metadata.</Typography>
+                }
+
+                <Divider Class="edit-form-divider" />
+
+                <div class="edit-form-pair">
+                    <FormItem Label="Timeout (seconds)" Help="1-30 seconds."><NumberInput @bind-Value="_edit.TimeoutSeconds" Min="1" Max="30" /></FormItem>
+                    <FormItem Label="Maximum attempts" Help="1-5, including the first attempt."><NumberInput @bind-Value="_edit.MaxAttempts" Min="1" Max="5" /></FormItem>
+                </div>
+                <Typography Secondary>Saving cancels pending deliveries for this subscription. An in-progress HTTP request may still complete.</Typography>
+
+                <Divider Class="edit-form-divider" />
+
+                <FormItem Label="Preview and test event">
+                    <Select TValue="string" Items="PreviewEventTypes" @bind-Value="_previewEventType" />
+                </FormItem>
+                <Typography Secondary>Preview uses example names, not real players or games. Refresh after changing the template. Discord formatting is shown as plain text.</Typography>
+                <Button Disabled="_saving" OnClick="PreviewAsync">Preview message</Button>
+                @if (_previewText is not null)
+                {
+                    <pre aria-label="Example Discord message">@_previewText</pre>
+                }
+                <Typography Secondary>Sends a real Discord message with example data for the selected event, only to this subscription and regardless of its event filter.</Typography>
+                <Flex>
+                    <Button Icon="IconType.PaperPlaneTilt" Loading="_saving" Disabled="@(_saving || !_edit.Enabled)" OnClick="SaveAndTestAsync">Save and send test</Button>
+                </Flex>
+                <Typography Secondary>Sending a test saves this form and opens its deliveries.</Typography>
+            </Form>
+        }
+    </ChildContent>
+</DiscordEditView>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private DiscordSubscriptionView? _subscription;
+    private SubscriptionForm? _edit;
+    private Form? _form;
+    private Guid? _loadedId;
+    private bool _loading = true, _saving, _dirty;
+    private string? _loadError;
+    private string? _previewText;
+    private string _previewEventType = ServerEventTypes.Test;
+    private static readonly SelectItem<string>[] PreviewEventTypes =
+        ServerEventTypes.All.Select(type => new SelectItem<string>(type, type)).ToArray();
+
+    private bool IsNew => _subscription == null;
+
+    private sealed class SubscriptionForm
+    {
+        public string Name { get; set; } = "";
+        public string? WebhookUrl { get; set; }
+        public bool Enabled { get; set; } = true;
+        public string[] EventTypes { get; set; } = [];
+        public string? Content { get; set; }
+        public bool FriendlyMessage { get; set; } = true;
+        public string? MessageTemplate { get; set; }
+        public int TimeoutSeconds { get; set; } = 10;
+        public int MaxAttempts { get; set; } = 3;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedId == Id) return;
+        _loadedId = Id;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _loadError = null;
+        _edit = null;
+        _subscription = null;
+        _previewText = null;
+        try
+        {
+            if (Id != Guid.Empty)
+                _subscription = (await Administration.GetAsync(_lifetime.Token)).Subscriptions.FirstOrDefault(s => s.Id == Id);
+            if (Id == Guid.Empty || _subscription != null)
+            {
+                _edit = _subscription == null ? new SubscriptionForm() : new SubscriptionForm
+                {
+                    Name = _subscription.Name, Enabled = _subscription.Enabled, EventTypes = _subscription.EventTypes.ToArray(),
+                    Content = _subscription.Content, TimeoutSeconds = _subscription.TimeoutSeconds, MaxAttempts = _subscription.MaxAttempts,
+                    FriendlyMessage = _subscription.MessageTemplate is not null, MessageTemplate = _subscription.MessageTemplate,
+                };
+                _dirty = false;
+            }
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception ex) { _loadError = DiscordErrors.Describe(ex, Logger); }
+        finally { _loading = false; }
+    }
+
+    private void EventTypesChanged(IEnumerable<string> values)
+    {
+        _edit!.EventTypes = values.ToArray();
+        _dirty = true;
+    }
+
+    private Task SaveAsync() => SaveAsync(sendTest: false);
+    private Task SaveAndTestAsync() => SaveAsync(sendTest: true);
+
+    private async Task PreviewAsync()
+    {
+        if (_edit is null) return;
+        _previewText = null;
+        try
+        {
+            var message = await Administration.PreviewAsync(_previewEventType, _edit.Content,
+                _edit.FriendlyMessage ? _edit.MessageTemplate ?? "" : null, _lifetime.Token);
+            _previewText = string.Join("\n\n", new[] { message.Content, message.Embeds![0].Title, message.Embeds[0].Description }
+                .Where(text => !string.IsNullOrEmpty(text)));
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception ex) { Notifications.Error("Could not preview the message.", DiscordErrors.Describe(ex, Logger)); }
+    }
+
+    private async Task SaveAsync(bool sendTest)
+    {
+        if (_saving || _edit == null || _form?.Validate() == false) return;
+        _saving = true;
+        var saved = false;
+        var isNew = IsNew;
+        var edit = new DiscordSubscriptionEdit(_subscription?.Id ?? Guid.Empty, _edit.Name, _edit.WebhookUrl ?? "",
+            _edit.EventTypes, _edit.Enabled, _edit.Content ?? "", _edit.TimeoutSeconds, _edit.MaxAttempts,
+            _edit.FriendlyMessage ? _edit.MessageTemplate ?? "" : null);
+        _edit.WebhookUrl = null; // Do not retain credentials on validation/storage failures.
+        try
+        {
+            var id = await Administration.SaveAsync(edit, _subscription?.Revision, _lifetime.Token);
+            saved = true;
+            _subscription = (await Administration.GetAsync(_lifetime.Token)).Subscriptions.FirstOrDefault(s => s.Id == id)
+                ?? throw new InvalidOperationException("The saved subscription no longer exists.");
+            _dirty = false;
+            _form?.MarkAsUnmodified();
+            if (sendTest)
+            {
+                await Administration.TestExampleAsync(id, _previewEventType, _lifetime.Token);
+                Notifications.Success("Subscription saved and test queued.", "Pending work for it was canceled before the test.");
+                Navigation.NavigateTo(Routes.Deliveries(id));
+            }
+            else
+            {
+                Notifications.Success("Subscription saved.", "Pending work for it was canceled.");
+                if (isNew)
+                    Navigation.NavigateTo(Routes.General(id));
+            }
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            var message = DiscordErrors.Describe(ex, Logger);
+            Notifications.Error(saved ? "Subscription saved, but the operation could not be completed." : "Could not save the subscription.", message);
+        }
+        finally { _saving = false; }
+    }
+
+    public void Dispose()
+    {
+        if (_edit != null) _edit.WebhookUrl = null;
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

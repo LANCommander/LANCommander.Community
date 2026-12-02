@@ -1,7 +1,7 @@
 # Discord webhooks
 
-A separate administrator-only page at **`/Plugins/DiscordWebhooks`**, linked in
-the server sidebar as **Discord webhooks**. This plugin receives LANCommander's
+A separate administrator-only page at **`/Plugins/DiscordWebhooks`**, linked under
+**Settings > Integrations > Discord webhooks**. This plugin receives LANCommander's
 published server events, selects its own enabled subscriptions, and sends
 Discord-compatible messages. It does not replace the event transport, poll for
 events, or modify the built-in generic webhook settings, subscriptions or UI.
@@ -16,8 +16,8 @@ not upgrade the host. Newer hosts are not live-tested.
 
 The package and assembly identity is
 `LANCommander.Community.Server.DiscordWebhook`; its stable plugin ID is
-`io.github.lancommander.community.discordwebhook`. The independent current
-version is **0.1.0**, not a claim that it has been published.
+`io.github.lancommander.community.discordwebhook`. The independent version is
+**0.1.1**; this does not imply it has been published.
 Package types are `LANCommander.Plugin` and `LANCommander.Plugin.Server`.
 Project filenames provide the SDK-default assembly, namespace and package
 identities. Shared `plugins/Directory.Build.props` reads this component's
@@ -34,19 +34,31 @@ This PR does not publish a package, create release tags, or install anything.
 
 ## Management
 
-Sign in as a LANCommander administrator and open **Discord webhooks**.
+Sign in as a LANCommander administrator and open **Settings > Integrations > Discord webhooks**.
 The host page access attribute, navigation policy and every administration
 service operation require the host's administrator policy. There are no
 unauthenticated plugin HTTP endpoints.
 
-Choose **New subscription**, then supply:
+The pages follow LANCommander's built-in webhook settings layout: a
+subscription table with a per-row actions menu (**Edit**, **Send test**,
+**Deliveries**, **Delete**), and a per-subscription editor with **General** and
+**Deliveries** sections (`/Plugins/DiscordWebhooks/{id}/General` and
+`/Plugins/DiscordWebhooks/{id}/Deliveries`). Every routed page requires the
+administrator policy.
+
+Choose **Add subscription**, then supply:
 
 - A name (1-100 characters) and an incoming Discord webhook URL.
 - One or more exact event types from the published host event catalogue.
 - Enabled/disabled state, optional fixed message content (up to 1,000 characters),
   timeout (1-30 seconds, default 10), and total attempt budget (1-5, default 3).
+- **Friendly event message**, enabled by default for new subscriptions, adds a
+  readable message inside the embed. Leave its template blank for event-specific
+  defaults, or supply a custom template using the tokens below. Existing
+  subscriptions keep their original metadata-only embed until explicitly enabled.
 
-Use **Save subscription** to create or update. Editing shows a blank password
+Use **Save** in the page header to create or update; **Discard** reverts
+unsaved changes. Editing shows a blank password
 field, never the existing URL; leave it blank to preserve the saved credential.
 Saving cancels pending/in-flight records for that subscription so old queued
 events do not unexpectedly use changed destinations or settings. An HTTP
@@ -54,23 +66,83 @@ request already sent cannot be recalled. Concurrent edits/deletes are rejected
 using revision checks rather than silently overwriting another administrator.
 Delete requires confirmation and removes the subscription and its history.
 
-**Send test** explicitly queues a synthetic `server.webhook.test` message for
-only that enabled subscription, regardless of its event filter. It does not
-change host resources, but **does send a real message** if used on a running
-installation. Tests in this repository never invoke real Discord endpoints.
-Refresh the page to see pending, in-flight, canceled, delivered, failed or
+**Preview message** in General renders the unsaved template with example names
+for the selected **Preview and test event**, without saving, sending, or looking
+up real resources. The preview is plain text, showing Discord formatting escapes;
+refresh it after editing. **Save and send test** saves the form and explicitly
+queues the selected event with the same example names. **Send test** in the row
+menu or Deliveries page still queues the synthetic `server.webhook.test` event.
+Every test goes only to that enabled subscription regardless of its event filter.
+Tests do not change host resources, but **do send a real Discord message** on a
+running installation. Repository tests never invoke real Discord endpoints.
+Refresh the Deliveries page to see pending, in-flight, canceled, delivered, failed or
 secret-unavailable status, attempts, last outcome, HTTP code and next retry.
 Receiver text, exception messages and webhook URLs never appear in history.
 
 ## Messages and endpoint safety
 
-Messages contain optional fixed content and a safe embed with the event type,
-target type/ID, status, UTC timestamp and event ID. Arbitrary host payloads,
-actor identity, usernames, issue descriptions, credentials and other free-form
-event data are **not** forwarded. Administrators must still consider target IDs,
-event types/times, status and fixed content sensitive when choosing a channel.
+Messages contain optional fixed content and an embed with the event type,
+target type/ID, status, UTC timestamp and event ID. Friendly messages add a
+templated embed description, for example **Halo was added to the server**,
+**Arena has started**, or **Aaron launched Halo**. Fixed content above the embed
+is unchanged and does not expand tokens.
+
+| Token | Value |
+| --- | --- |
+| `{game.title}` | Game target's title, or a game server's associated game title |
+| `{user.name}` | Target username for user events; otherwise the actor's username, when supplied |
+| `{server.name}` | Game server target's name |
+| `{resource.name}` | Target game title, username, server name, tool name or redistributable name |
+| `{event.type}` | Exact event key |
+| `{event.status}` | Event status |
+| `{event.time}` | UTC occurrence time (ISO 8601) |
+| `{target.id}` | Target GUID |
+
+Templates accept up to 1,000 characters and 20 token occurrences. Unknown tokens
+and unmatched braces are rejected without echoing the template. Use `{{` and `}}`
+for literal braces. A single custom template applies to every selected event;
+use separate subscriptions when different event types need different custom
+messages. Blank templates choose defaults for all current catalogue events,
+including account sign-ins, installs, saves, issues, matches and play-session ends.
+Administrators may use Discord formatting in the template itself.
+
+Names come only from the host's read-only `IGameProvider`, `IUserDirectory`,
+`IServerProvider`, `IToolProvider` and `IRedistributableProvider` contracts, in a
+fresh service scope. No server implementation assemblies, reflection, private
+database access or authenticated HTTP loopback are required. The name lookup
+contracts and event mappings were checked against LANCommander **2.2.1** source
+`629dc91b445b9d54525d42c044f850f64d85eda4`. Names are read when consuming an
+event, not necessarily when it occurred. Deleted/missing or inapplicable
+resources become **Unknown game**, **Unknown player**, **Unknown server**, or
+**Unknown resource**. Deleted-event
+payload snapshots are deliberately not used to recover names. Lookup errors
+propagate rather than masquerading as missing records; the host can drop that
+event as described below.
+
+| Notification | Published host event and limitation |
+| --- | --- |
+| Game added | `server.game.created`; requires a host action that publishes game creation |
+| Game server started/stopped | `server.game_server.started` / `.stopped`; managed game-server status transitions, not LANCommander process startup |
+| Player launched/closed game | `launcher.game.play.started` / `.ended`; host play-session tracking, not arbitrary launches outside LANCommander; a timed-out session can also end |
+| Installs and uninstalls | `launcher.game.install.completed`, `.install.failed`, `.uninstall.completed`; requires the launcher's report |
+| Users, archives, saves, issues and matches | Published catalogue events; actor names are available only when the host includes an actor ID |
+
+Resolved names are treated as untrusted: Discord markdown punctuation is escaped,
+mention/link syntax is neutralized, control/directional formatting characters are
+removed, and each expansion is capped at 128 UTF-16 units including escaping
+(long values end with `...`). Together with the template/token limits this keeps
+descriptions within Discord's 4,096-character limit. Rendering is single-pass:
+names cannot inject additional tokens. Accepted messages are rendered and
+persisted once; retries and restarts do not re-resolve or change names.
+
+Only the selected tokens are forwarded, not arbitrary host payloads, actor GUIDs,
+email addresses, issue descriptions, server arguments, credentials or other
+free-form fields. **Friendly messages intentionally share game titles, player
+usernames and server/resource names with Discord.** Administrators must consider
+those names, target IDs, event types/times, status and fixed/template text
+sensitive when choosing a channel.
 All Discord mention parsing is disabled, including user, role and everyone
-mentions. Formatting/escaping uses JSON serialization, not interpolation.
+mentions. JSON serialization is applied after template rendering.
 
 Only canonical HTTPS incoming webhook URLs on `discord.com` or `discordapp.com`
 are accepted, at `/api/webhooks/{id}/{token}` or
@@ -78,7 +150,7 @@ are accepted, at `/api/webhooks/{id}/{token}` or
 encoded/normalized paths and arbitrary hosts are rejected without echoing input.
 The client adds controlled `wait=true` for server-confirmed message creation.
 Forum/media thread destinations, attachments, avatars, components, arbitrary
-JSON and custom templates are not supported.
+JSON and arbitrary payload-field templates are not supported.
 
 The reusable payload serializer enforces Discord's content (2,000), embed count
 (10), title/author (256), description (4,096), footer (2,048), field count (25),
@@ -143,6 +215,10 @@ are not synchronized. Keep one receiving instance for this plugin.
 Back up the plugin Data directory **and the host's persistent data-protection
 key ring** before upgrades. Losing keys prevents decrypting saved URLs; edit
 and resupply credentials to recover. Preserve Data during upgrades.
+Old state without templates is read without a migration and remains metadata-only.
+New saves add a `MessageTemplate` property; older plugin builds reject unknown
+state properties, so downgrading requires restoring the matching pre-upgrade
+Data backup, not opening newer state with an old build.
 Storage/permission failures require operator repair; do not delete state as an
 automatic recovery. A process/power failure can have an ambiguous final commit.
 

@@ -19,10 +19,10 @@ public sealed class DiscordAdministration(DiscordStore store, AuthenticationStat
         return await store.GetAsync(token);
     }
 
-    public async Task SaveAsync(DiscordSubscriptionEdit edit, long? expectedRevision, CancellationToken token = default)
+    public async Task<Guid> SaveAsync(DiscordSubscriptionEdit edit, long? expectedRevision, CancellationToken token = default)
     {
         await AuthorizeAsync(token);
-        await store.SaveAsync(edit, expectedRevision, token);
+        return await store.SaveAsync(edit, expectedRevision, token);
     }
 
     public async Task DeleteAsync(Guid id, long revision, CancellationToken token = default)
@@ -35,5 +35,24 @@ public sealed class DiscordAdministration(DiscordStore store, AuthenticationStat
     {
         await AuthorizeAsync(token);
         await store.QueueTestAsync(id, token);
+    }
+
+    public async Task TestExampleAsync(Guid id, string eventType, CancellationToken token = default)
+    {
+        await AuthorizeAsync(token);
+        await store.QueueExampleAsync(id, eventType, token);
+    }
+
+    public async Task<DiscordMessage> PreviewAsync(string eventType, string? content, string? messageTemplate,
+        CancellationToken token = default)
+    {
+        await AuthorizeAsync(token);
+        if (content?.Length > 1000)
+            throw new ArgumentException("Optional message content must not exceed 1000 characters.");
+        var example = DiscordTemplates.Example(eventType);
+        var message = DiscordEventMessage.Create(example.Event, string.IsNullOrEmpty(content) ? null : content,
+            messageTemplate, example.Names);
+        DiscordPayload.Serialize(message);
+        return message;
     }
 }

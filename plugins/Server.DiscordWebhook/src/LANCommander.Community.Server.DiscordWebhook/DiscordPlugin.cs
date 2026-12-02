@@ -29,6 +29,7 @@ public sealed class DiscordPlugin : IPlugin
         services.AddSingleton<IServerNavigationExtension, DiscordNavigation>();
         services.AddSingleton<DiscordStore>();
         services.AddSingleton(_ => new DiscordWebhookClient());
+        services.AddSingleton<IDiscordEventNameResolver, DiscordEventNameResolver>();
         services.AddSingleton<IServerEventConsumer, DiscordEventConsumer>();
         services.AddHostedService<DiscordDeliveryWorker>();
         services.AddScoped<DiscordAdministration>();
@@ -45,16 +46,25 @@ internal sealed class DiscordNavigation : IServerNavigationExtension
     public string Id => DiscordPlugin.PluginId;
     public string Label => "Discord webhooks";
     public string Href => "/Plugins/DiscordWebhooks";
+    public string Section => ServerNavigationSection.Integrations;
     public string? Icon => "ChatCircle";
     public int Order => 120;
     public PluginAccessPolicy Access => PluginAccessPolicy.Administrator;
 }
 
-public sealed class DiscordEventConsumer(DiscordStore store, ILogger<DiscordEventConsumer> logger) : IServerEventConsumer
+public sealed class DiscordEventConsumer(DiscordStore store, ILogger<DiscordEventConsumer> logger,
+    IDiscordEventNameResolver names) : IServerEventConsumer
 {
     public async Task HandleAsync(ServerEvent serverEvent, CancellationToken cancellationToken)
     {
-        try { await store.EnqueueAsync(serverEvent, null, cancellationToken); }
+        try
+        {
+            var snapshot = await store.GetAsync(cancellationToken);
+            var needsNames = snapshot.Subscriptions.Any(s => s.Enabled && s.MessageTemplate is not null &&
+                s.EventTypes.Contains(serverEvent.EventType, StringComparer.Ordinal));
+            var resolved = needsNames ? await names.ResolveAsync(serverEvent, cancellationToken) : null;
+            await store.EnqueueAsync(serverEvent, null, resolved, cancellationToken);
+        }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (DiscordStateException)
         {

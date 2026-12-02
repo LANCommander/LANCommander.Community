@@ -1,0 +1,98 @@
+@page "/Plugins/DiscordWebhooks/{id:guid}/Deliveries"
+@attribute [PluginAccess(PluginAccessLevel.Administrator)]
+@implements IDisposable
+@inject DiscordAdministration Administration
+@inject NotificationService Notifications
+@inject ILogger<Deliveries> Logger
+
+<PageTitle>Deliveries - Discord webhooks</PageTitle>
+<DiscordEditView Id="Id" Subscription="_subscription" Title="Deliveries" Loading="_loading">
+    <HeaderExtra>
+        @if (_subscription != null)
+        {
+            <Button Icon="IconType.PaperPlaneTilt" OnClick="TestAsync" Loading="_sending" Disabled="@(!_subscription.Enabled || _loading)">Send test</Button>
+        }
+        <Button Icon="IconType.ArrowClockwise" OnClick="RefreshAsync" Disabled="_loading">Refresh</Button>
+    </HeaderExtra>
+    <ChildContent>
+        @if (_loadError is not null)
+        {
+            <Alert Danger Title="Deliveries could not be loaded">@_loadError</Alert>
+        }
+        else if (_subscription == null)
+        {
+            <NotFound SubTitle="This Discord subscription no longer exists." />
+        }
+        else
+        {
+            @if (_warning is not null)
+            {
+                <Alert Warning Title="Delivery warning">@_warning</Alert>
+            }
+            <p class="edit-form-intro">
+                Pending and in-flight work plus the latest 128 completed entries across all subscriptions are retained.
+                Refresh to update. Deleting a subscription also deletes its history.
+            </p>
+            <Table TItem="DiscordDeliveryView" Items="_deliveries" Key="d => d.Id" NoPaging ColumnPicker EmptyText="No deliveries yet">
+                <Columns>
+                    <TemplateColumn Title="Event">@context.EventType</TemplateColumn>
+                    <TemplateColumn Title="Status">
+                        <Tag Success="@(context.Status == "Delivered")" Danger="@(context.Status is "Failed" or "SecretUnavailable")">@context.Status</Tag>
+                    </TemplateColumn>
+                    <TemplateColumn Title="Attempts">@context.Attempts</TemplateColumn>
+                    <TemplateColumn Title="HTTP / outcome">@context.HttpStatusCode @context.LastOutcome</TemplateColumn>
+                    <TemplateColumn Title="Next attempt / completion (UTC)">@context.NextAttemptOn.ToString("u")</TemplateColumn>
+                    <TemplateColumn Title="Event ID" Hide>@context.EventId</TemplateColumn>
+                    <TemplateColumn Title="Delivery ID" Hide>@context.Id</TemplateColumn>
+                </Columns>
+            </Table>
+        }
+    </ChildContent>
+</DiscordEditView>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private DiscordSubscriptionView? _subscription;
+    private IReadOnlyList<DiscordDeliveryView> _deliveries = [];
+    private string? _warning, _loadError;
+    private bool _loading = true, _sending;
+
+    protected override Task OnParametersSetAsync() => RefreshAsync();
+
+    private async Task RefreshAsync()
+    {
+        _loading = true;
+        _loadError = null;
+        _subscription = null;
+        _deliveries = [];
+        try
+        {
+            var snapshot = await Administration.GetAsync(_lifetime.Token);
+            _subscription = snapshot.Subscriptions.FirstOrDefault(s => s.Id == Id);
+            _deliveries = snapshot.Deliveries.Where(d => d.SubscriptionId == Id).ToArray();
+            _warning = snapshot.Warning;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (Exception ex) { _loadError = DiscordErrors.Describe(ex, Logger); }
+        finally { _loading = false; }
+    }
+
+    private async Task TestAsync()
+    {
+        if (_sending) return;
+        _sending = true;
+        try
+        {
+            await Administration.TestAsync(Id, _lifetime.Token);
+            Notifications.Success("Test queued.", "Refresh to see its outcome.");
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return; }
+        catch (Exception ex) { Notifications.Error("Could not queue the test.", DiscordErrors.Describe(ex, Logger)); }
+        finally { _sending = false; }
+        await RefreshAsync();
+    }
+
+    public void Dispose() { _lifetime.Cancel(); _lifetime.Dispose(); }
+}
