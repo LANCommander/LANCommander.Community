@@ -58,7 +58,7 @@ function fixture() {
   return { state, execute: () => commentPackages({ github, context, core }) };
 }
 
-test('links current-attempt packages without reading or executing artifact contents', async () => {
+test('links latest valid packages without reading or executing artifact contents', async () => {
   const { state, execute } = fixture();
   state.artifacts.push(
     { name: 'pr-package-Launcher.MQTT-100-2', id: 11 },
@@ -67,16 +67,56 @@ test('links current-attempt packages without reading or executing artifact conte
     { name: 'pr-package-Server.Quake3-100-2', id: 14, expired: true },
     { name: 'pr-package-[click](javascript:bad)-100-2', id: 15 },
     { name: 'release-manifest.json', id: 16 },
+    { name: 'pr-package-Server.DiscordWebhook-100-3', id: 17 },
+    { name: 'pr-package-Server.DiscordWebhook-100-0', id: 18 },
+    { name: 'pr-package-Server.DiscordWebhook-100-02', id: 19 },
+    { name: 'pr-package-Server.DiscordWebhook-100-9007199254740993', id: 20 },
   );
   await execute();
   assert.equal(state.writes.length, 1);
   const { body } = state.writes[0];
   assert.match(body, /actions\/runs\/100\/artifacts\/10/);
   assert.match(body, /actions\/runs\/100\/artifacts\/11/);
-  assert.doesNotMatch(body, /artifacts\/(12|13|14|15|16)/);
+  assert.doesNotMatch(body, /artifacts\/(12|13|14|15|16|17|18|19|20)/);
   assert.match(body, /Untrusted PR builds/);
   assert.match(body, /7 days/);
   assert.equal(state.summaries[0], body);
+});
+
+test('partial reruns retain untouched plugins and supersede only rebuilt packages in place', async () => {
+  const { state, execute } = fixture();
+  state.run.conclusion = 'failure';
+  state.comments = [
+    { id: 2, user: { login: 'github-actions[bot]' }, body: '<!-- community-pr-packages --> attempt 1 links' },
+  ];
+  state.artifacts = [
+    { name: 'pr-package-Server.Quake3-100-2', id: 20 },
+    { name: 'pr-package-Server.Mcp-100-1', id: 10 },
+    { name: 'pr-package-Server.DiscordWebhook-100-1', id: 11 },
+    { name: 'pr-package-Server.RecompCatalog-100-1', id: 12 },
+    { name: 'pr-package-Launcher.MQTT-100-1', id: 13 },
+    { name: 'pr-package-Server.Quake3-100-1', id: 14 },
+  ];
+  await execute();
+  assert.equal(state.writes.length, 1);
+  assert.equal(state.writes[0].operation, 'update');
+  assert.equal(state.writes[0].comment_id, 2);
+  const { body } = state.writes[0];
+  assert.equal((body.match(/download package ZIP/g) || []).length, 5);
+  for (const id of [10, 11, 12, 13, 20]) assert.match(body, new RegExp(`artifacts/${id}\\)`));
+  assert.doesNotMatch(body, /artifacts\/14\)/);
+  assert.match(body, /Server\.Quake3:.*\(attempt 2\)/);
+  assert.match(body, /Server\.Mcp:.*\(attempt 1\)/);
+  assert.match(body, /\*\*failure\*\*/);
+});
+
+test('a failed rerun with no new packages retains earlier successful packages', async () => {
+  const { state, execute } = fixture();
+  state.run.conclusion = 'failure';
+  state.artifacts = [{ name: 'pr-package-Server.Mcp-100-1', id: 10 }];
+  await execute();
+  assert.match(state.writes[0].body, /artifacts\/10\) \(attempt 1\)/);
+  assert.doesNotMatch(state.writes[0].body, /No downloadable packages/);
 });
 
 test('forks with no run PR metadata resolve via commit and verify live head repository', async () => {

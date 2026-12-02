@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0
+
+- Target the stable LANCommander 2.2.1 host packages and minimum server version.
+- Remove the prerelease suffix from the plugin version.
+- Preserve plugin identity, server configuration, durable state and RCON behavior.
+
 ## 0.1.0-beta.3
 
 - Build-only maintenance: inherit shared compiler, package and version defaults

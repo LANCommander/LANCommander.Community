@@ -43,7 +43,7 @@ LANCommander server build that carries the plugin contracts described under
    verify the hash:
 
    ```powershell
-   $package = 'LANCommander.Community.Server.RecompCatalog.0.4.5.nupkg'
+   $package = 'LANCommander.Community.Server.RecompCatalog.0.4.6.nupkg'
    $expected = (Get-Content "$package.sha256").Split(' ')[0]
    (Get-FileHash $package -Algorithm SHA256).Hash.ToLowerInvariant() -eq $expected
    ```
@@ -95,11 +95,11 @@ for eligibility, permissions, and retry behavior.
 The plugin builds against the LANCommander NuGet packages `LANCommander.SDK`,
 `LANCommander.Server.Plugins`, and `LANCommander.Server.UI`. Their shared version
 is `LANCommanderPackageVersion` in the repository-root `Directory.Packages.props`
-(`2.2.0-beta.4`).
+(`2.2.1`).
 
 The plugin needs the host contracts (`IMetadataLookup`, version redistributables, and bulk custom
 field reads) originally added in `2.2.0-alpha.3`. This build targets
-`2.2.0-beta.4` or later:
+`2.2.1` or later:
 
 ```powershell
 dotnet build .\LANCommander.Community.slnx -c Release
@@ -325,7 +325,7 @@ nothing is administrator-only by default.
 LANCommander's plugin load context treats `LANCommander.SDK`, `LANCommander.Server.Plugins`, and
 `LANCommander.Server.UI` as shared host assemblies, so the plugin resolves the server's
 already-loaded copies instead of loading second ones. The server must be LANCommander
-`2.2.0-beta.4` or later; older 2.2.0 prereleases fail to activate this build.
+`2.2.1` or later; older hosts fail to activate this build.
 
 ## Known gaps
 

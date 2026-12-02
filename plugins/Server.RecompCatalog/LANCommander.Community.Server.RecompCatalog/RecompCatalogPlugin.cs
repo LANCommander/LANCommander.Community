@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 [assembly: LANCommanderPlugin(
     typeof(RecompCatalogPlugin),
     Id = RecompCatalogPlugin.PluginId,
-    MinHostVersion = "2.2.0-beta.4",
+    MinHostVersion = "2.2.1",
     Hosts = PluginHost.Server)]
 
 namespace LANCommander.Community.Server.RecompCatalog;

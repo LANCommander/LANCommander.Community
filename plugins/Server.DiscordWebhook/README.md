@@ -8,10 +8,10 @@ events, or modify the built-in generic webhook settings, subscriptions or UI.
 
 ## Requirements and installation
 
-Requires **LANCommander Server 2.2.0-beta.4 or later** and .NET 10. Compiled and
+Requires **LANCommander Server 2.2.1 or later** and .NET 10. Compiled and
 loader-tested against published `LANCommander.SDK`, `LANCommander.Server.Plugins`
-and `LANCommander.Server.UI` **2.2.0-beta.4**, corresponding to upstream source
-`675befe0673c03aded2b45995694661ce454ba95`. A compile-time package restore does
+and `LANCommander.Server.UI` **2.2.1**, corresponding to upstream source
+`629dc91b445b9d54525d42c044f850f64d85eda4`. A compile-time package restore does
 not upgrade the host. Newer hosts are not live-tested.
 
 The package and assembly identity is
@@ -111,10 +111,10 @@ Names come only from the host's read-only `IGameProvider`, `IUserDirectory`,
 fresh service scope. No server implementation assemblies, reflection, private
 database access or authenticated HTTP loopback are required. The name lookup
 contracts and event mappings were checked against LANCommander **2.2.1** source
-`629dc91b445b9d54525d42c044f850f64d85eda4`; they are also available on the pinned
-beta.4 baseline. Names are read when consuming an event, not necessarily when it
-occurred. Deleted/missing or inapplicable resources become **Unknown game**,
-**Unknown player**, **Unknown server**, or **Unknown resource**. Deleted-event
+`629dc91b445b9d54525d42c044f850f64d85eda4`. Names are read when consuming an
+event, not necessarily when it occurred. Deleted/missing or inapplicable
+resources become **Unknown game**, **Unknown player**, **Unknown server**, or
+**Unknown resource**. Deleted-event
 payload snapshots are deliberately not used to recover names. Lookup errors
 propagate rather than masquerading as missing records; the host can drop that
 event as described below.
@@ -171,8 +171,8 @@ credentials; never put them in logs, examples, fixed message content or commits.
 
 ## Delivery guarantees and limits
 
-The public beta.4
-[`IServerEventConsumer`](https://github.com/LANCommander/LANCommander/blob/675befe0673c03aded2b45995694661ce454ba95/LANCommander.Server.Plugins/Messaging/ServerEventContracts.cs)
+The public 2.2.1
+[`IServerEventConsumer`](https://github.com/LANCommander/LANCommander/blob/629dc91b445b9d54525d42c044f850f64d85eda4/LANCommander.Server.Plugins/Messaging/ServerEventContracts.cs)
 receives every event independently of built-in webhook filters. The plugin
 filters that stream; it does not duplicate host event publication.
 The host's default Rebus transport is in-memory, and the host dispatcher logs
@@ -239,8 +239,6 @@ NuGet metadata/private-only inventory checks and shared-host-type discovery
 against the DLL extracted from the package. All HTTP tests use in-process fake
 handlers and synthetic credentials. These are not live LANCommander install,
 browser screenshots, real Discord delivery or live-host upgrade tests.
-The same tests can be run with `-p:LANCommanderPackageVersion=2.2.1` to check the
-stable host contracts without changing the branch's pinned baseline.
 
 CI and the independent registry/release selection include `Server.DiscordWebhook`.
 Registry-driven CI selects this component for its source/test changes and uploads

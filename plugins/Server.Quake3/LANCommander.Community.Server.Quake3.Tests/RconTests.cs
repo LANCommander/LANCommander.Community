@@ -78,22 +78,26 @@ public sealed class RconTests
         var port = ((IPEndPoint)server.Client.LocalEndPoint!).Port;
         var first = new UdpRcon("127.0.0.1", port, "test-secret");
         var second = new UdpRcon("localhost", port, "other-secret");
-        var times = new List<long>();
-        var exchange = Task.Run(async () =>
-        {
-            for (var i = 0; i < 2; i++)
-            {
-                var request = await server.ReceiveAsync(timeout.Token);
-                times.Add(Stopwatch.GetTimestamp());
-                await server.SendAsync(Reply("ok"), request.RemoteEndPoint, timeout.Token);
-            }
-        }, timeout.Token);
-        await first.CommandAsync("status", timeout.Token);
-        using var cancelled = new CancellationTokenSource(TimeSpan.FromMilliseconds(20));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => second.CommandAsync("status", cancelled.Token));
-        await second.CommandAsync("status", timeout.Token);
-        await exchange;
-        Assert.True(Stopwatch.GetElapsedTime(times[0], times[1]) >= TimeSpan.FromMilliseconds(550));
+        // Client invocation precedes the send; server receive timestamps can be
+        // arbitrarily late under CI scheduling and cannot measure send spacing.
+        var watch = Stopwatch.StartNew();
+        var firstCommand = first.CommandAsync("status", timeout.Token);
+        var firstRequest = await server.ReceiveAsync(timeout.Token);
+        using var cancelled = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
+        var cancelledCommand = second.CommandAsync("vstr nextmap", cancelled.Token);
+        Assert.False(cancelledCommand.IsCompleted);
+        cancelled.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelledCommand);
+
+        var secondCommand = second.CommandAsync("status", timeout.Token);
+        Assert.False(secondCommand.IsCompleted);
+        await server.SendAsync(Reply("ok"), firstRequest.RemoteEndPoint, timeout.Token);
+        var secondRequest = await server.ReceiveAsync(timeout.Token);
+        Assert.True(watch.Elapsed >= UdpRcon.CommandSpacing);
+        Assert.Equal("rcon other-secret status\n", Encoding.UTF8.GetString(secondRequest.Buffer, 4, secondRequest.Buffer.Length - 4));
+        await server.SendAsync(Reply("ok"), secondRequest.RemoteEndPoint, timeout.Token);
+        Assert.Equal("ok", await firstCommand);
+        Assert.Equal("ok", await secondCommand);
     }
 
     [Fact]

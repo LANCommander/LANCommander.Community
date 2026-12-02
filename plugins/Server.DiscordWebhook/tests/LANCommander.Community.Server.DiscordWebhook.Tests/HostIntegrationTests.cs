@@ -283,7 +283,7 @@ public sealed class HostIntegrationTests
             var assembly = context.LoadFromStream(extracted);
             var attribute = assembly.GetCustomAttribute<LANCommanderPluginAttribute>()!;
             Assert.Equal(DiscordPlugin.PluginId, attribute.Id);
-            Assert.Equal("2.2.0-beta.4", attribute.MinHostVersion);
+            Assert.Equal("2.2.1", attribute.MinHostVersion);
             Assert.Equal(PluginHost.Server, attribute.Hosts);
             var type = Assert.Single(assembly.GetTypes(), t => typeof(IPlugin).IsAssignableFrom(t) && !t.IsAbstract);
             var plugin = Assert.IsAssignableFrom<IPlugin>(Activator.CreateInstance(type));

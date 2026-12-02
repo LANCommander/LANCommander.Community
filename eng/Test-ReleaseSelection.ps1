@@ -16,15 +16,15 @@ function Assert-Fails {
 
 $single = @(Resolve-PluginSelection -Plugins @('Server.Mcp'))
 Assert-Equal 'Server.Mcp' $single[0].key 'Single-component selection'
-Assert-Equal '0.2.4' $single[0].version 'Single-component version'
+Assert-Equal '0.2.5' $single[0].version 'Single-component version'
 
-$tag = @(Resolve-PluginSelection -Tag 'launcher-mqtt-v0.2.3')
+$tag = @(Resolve-PluginSelection -Tag 'launcher-mqtt-v0.2.4')
 Assert-Equal 'Launcher.MQTT' $tag[0].key 'Component-tag selection'
-Assert-Equal '0.2.3' $tag[0].version 'Component-tag SemVer'
+Assert-Equal '0.2.4' $tag[0].version 'Component-tag SemVer'
 
-$quake = @(Resolve-PluginSelection -Tag 'server-quake3-v0.1.0-beta.3')
+$quake = @(Resolve-PluginSelection -Tag 'server-quake3-v0.1.0')
 Assert-Equal 'Server.Quake3' $quake[0].key 'Quake component-tag selection'
-Assert-Equal '0.1.0-beta.3' $quake[0].version 'Quake independent prerelease'
+Assert-Equal '0.1.0' $quake[0].version 'Quake stable version'
 Assert-Equal 5 @(Get-PluginRegistry).Count 'Complete component registry'
 $discord = @(Resolve-PluginSelection -Tag 'server-discordwebhook-v0.1.1')
 Assert-Equal 'Server.DiscordWebhook' $discord[0].key 'Discord independent component selection'
@@ -32,23 +32,21 @@ Assert-Equal '0.1.1' $discord[0].version 'Discord stable version'
 
 $batch = @(Resolve-PluginSelection -Plugins @('Server.Mcp', 'Server.RecompCatalog', 'Launcher.MQTT'))
 Assert-Equal @('Server.Mcp', 'Server.RecompCatalog', 'Launcher.MQTT') @($batch | ForEach-Object key) 'Coordinated LC batch'
-Assert-Equal @('0.2.4', '0.4.5', '0.2.3') @($batch | ForEach-Object version) 'Independent batch versions'
+Assert-Equal @('0.2.5', '0.4.6', '0.2.4') @($batch | ForEach-Object version) 'Independent batch versions'
 
 $all = @(Resolve-PluginSelection -Plugins @('Server.Mcp', 'Server.RecompCatalog', 'Launcher.MQTT', 'Server.Quake3', 'Server.DiscordWebhook'))
-Assert-Equal @('0.2.4', '0.4.5', '0.2.3', '0.1.0-beta.3', '0.1.1') @($all | ForEach-Object version) 'Five-component independent versions'
+Assert-Equal @('0.2.5', '0.4.6', '0.2.4', '0.1.0', '0.1.1') @($all | ForEach-Object version) 'Five-component stable independent versions'
 $quakeMetadata = @(Get-PluginRegistry | Where-Object key -CEQ 'Server.Quake3')[0]
-Assert-Equal '2.2.0-beta.4' $quakeMetadata.minimumHostVersion 'Published Quake host API baseline'
-Assert-Equal '2.2.0-beta.4' $quakeMetadata.hostPackageVersion 'Quake package host baseline'
+Assert-Equal '2.2.1' $quakeMetadata.minimumHostVersion 'Published Quake host API baseline'
+Assert-Equal '2.2.1' $quakeMetadata.hostPackageVersion 'Quake package host baseline'
 
 $repositoryRoot = Split-Path $PSScriptRoot -Parent
 [xml] $packageVersions = Get-Content -LiteralPath (Join-Path $repositoryRoot 'Directory.Packages.props') -Raw
 $hostVersion = $packageVersions.Project.PropertyGroup.LANCommanderPackageVersion
-Assert-Equal '2.2.0-beta.4' $hostVersion 'Shared published host package baseline'
+Assert-Equal '2.2.1' $hostVersion 'Shared published host package baseline'
 foreach ($component in @(Get-PluginRegistry)) {
     Assert-Equal $hostVersion $component.minimumHostVersion "$($component.key) minimum host baseline"
-    if ($component.hostPackageVersion) {
-        Assert-Equal $hostVersion $component.hostPackageVersion "$($component.key) package host baseline"
-    }
+    Assert-Equal $hostVersion $component.hostPackageVersion "$($component.key) package host baseline"
 }
 $launcherMetadata = @(Get-PluginRegistry | Where-Object key -CEQ 'Launcher.MQTT')[0]
 Assert-Equal 'nupkg' $launcherMetadata.artifactFormat 'Launcher NuGet artifact'
@@ -56,7 +54,10 @@ Assert-Equal @('LANCommander.Plugin', 'LANCommander.Plugin.Launcher') @($launche
 Assert-Equal $hostVersion $launcherMetadata.maximumHostVersion 'Exact launcher host compatibility'
 $sourcePin = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'lancommander-source.json') -Raw | ConvertFrom-Json
 Assert-Equal "v$hostVersion" $sourcePin.tag 'Launcher source tag matches package baseline'
-Assert-Equal '675befe0673c03aded2b45995694661ce454ba95' $sourcePin.commit 'Released beta.4 launcher source'
+Assert-Equal '629dc91b445b9d54525d42c044f850f64d85eda4' $sourcePin.commit 'Released 2.2.1 launcher source'
+foreach ($component in @(Get-PluginRegistry)) {
+    Assert-Equal $sourcePin.commit $component.hostSourceCommit "$($component.key) released host source"
+}
 
 foreach ($key in @('Server.RecompCatalog', 'Launcher.MQTT')) {
     $component = @(Get-PluginRegistry | Where-Object key -CEQ $key)[0]

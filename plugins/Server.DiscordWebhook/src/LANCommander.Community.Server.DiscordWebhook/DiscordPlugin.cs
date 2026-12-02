@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 [assembly: LANCommanderPlugin(typeof(LANCommander.Community.Server.DiscordWebhook.DiscordPlugin),
     Id = LANCommander.Community.Server.DiscordWebhook.DiscordPlugin.PluginId,
-    MinHostVersion = "2.2.0-beta.4", Hosts = PluginHost.Server)]
+    MinHostVersion = "2.2.1", Hosts = PluginHost.Server)]
 
 namespace LANCommander.Community.Server.DiscordWebhook;
 

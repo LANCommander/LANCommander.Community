@@ -17,6 +17,12 @@
   Document event availability, name sharing, deleted-resource limitations and
   state downgrade requirements.
 
+## 0.1.0
+
+- Target the stable LANCommander 2.2.1 host packages and minimum server version.
+- Remove the prerelease suffix from the plugin version.
+- Preserve plugin identity, subscriptions, protected credentials and delivery state.
+
 ## 0.1.0-beta.1
 
 - Add a separate administrator-only Discord webhook management page.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.6
+
+- Target the stable LANCommander 2.2.1 host packages and minimum server version.
+- Preserve plugin identity, catalog/import behavior and existing game and ROM data.
+
 ## 0.4.5
 
 - Build-only maintenance: inherit shared compiler, package and version defaults
