@@ -46,6 +46,7 @@ internal sealed class DiscordNavigation : IServerNavigationExtension
     public string Id => DiscordPlugin.PluginId;
     public string Label => "Discord webhooks";
     public string Href => "/Plugins/DiscordWebhooks";
+    public string Section => ServerNavigationSection.Integrations;
     public string? Icon => "ChatCircle";
     public int Order => 120;
     public PluginAccessPolicy Access => PluginAccessPolicy.Administrator;

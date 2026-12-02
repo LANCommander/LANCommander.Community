@@ -1,7 +1,7 @@
 # Discord webhooks
 
-A separate administrator-only page at **`/Plugins/DiscordWebhooks`**, linked in
-the server sidebar as **Discord webhooks**. This plugin receives LANCommander's
+A separate administrator-only page at **`/Plugins/DiscordWebhooks`**, linked under
+**Settings > Integrations > Discord webhooks**. This plugin receives LANCommander's
 published server events, selects its own enabled subscriptions, and sends
 Discord-compatible messages. It does not replace the event transport, poll for
 events, or modify the built-in generic webhook settings, subscriptions or UI.
@@ -34,7 +34,7 @@ This PR does not publish a package, create release tags, or install anything.
 
 ## Management
 
-Sign in as a LANCommander administrator and open **Discord webhooks**.
+Sign in as a LANCommander administrator and open **Settings > Integrations > Discord webhooks**.
 The host page access attribute, navigation policy and every administration
 service operation require the host's administrator policy. There are no
 unauthenticated plugin HTTP endpoints.

@@ -120,6 +120,22 @@ public sealed class HostIntegrationTests
         Assert.DoesNotContain("synthetic-token", deliveries.Markup);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ListSeparatesDeliveryInformationFromTable(bool hasSubscription)
+    {
+        using var fixture = new StoreFixture();
+        if (hasSubscription)
+            await fixture.Store.SaveAsync(StoreFixture.Edit(), null);
+        await using var context = CreateContext(fixture);
+        var page = context.Render<DiscordPage>();
+        page.WaitForAssertion(() => Assert.Contains("Events are best-effort", page.Markup));
+        var help = page.Find("span.lc-typography-secondary");
+        Assert.True(help.PreviousElementSibling?.ClassList.Contains("lc-table"));
+        Assert.Equal("display: block; margin-top: 16px;", help.GetAttribute("style"));
+    }
+
     [Fact]
     public async Task ListShowsSubscriptionsAndSendsTestsFromRowActions()
     {
@@ -282,6 +298,7 @@ public sealed class HostIntegrationTests
             var nav = Assert.Single(provider.GetServices<IServerNavigationExtension>());
             Assert.Equal(PluginAccessPolicy.Administrator, nav.Access);
             Assert.Equal("/Plugins/DiscordWebhooks", nav.Href);
+            Assert.Equal(ServerNavigationSection.Integrations, nav.Section);
             Assert.Equal(nameof(LANCommander.Server.UI.Controls.IconType.ChatCircle), nav.Icon);
             Assert.Single(services, descriptor => descriptor.ServiceType == typeof(IServerEventConsumer));
             Assert.DoesNotContain(services, descriptor => descriptor.ServiceType == typeof(IServerEventTransport));
