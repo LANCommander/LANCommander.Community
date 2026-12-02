@@ -69,11 +69,14 @@ and normal same-ID upgrade paths. Their versions first advanced because the
 canonical repository metadata changed; published MCP 0.2.2 and Quake3
 0.1.0-beta.1 must not be rebuilt and republished with that change.
 
-All current components target LANCommander `2.2.0-beta.4`. Server components
+All current components target stable LANCommander `2.2.1`. Server components
 use the matching published NuGet packages. Launcher.MQTT is source-coupled to
 the host and uses the pinned source snapshot in `eng/lancommander-source.json`
-(commit `675befe0673c03aded2b45995694661ce454ba95`). Do not substitute a
+(commit `629dc91b445b9d54525d42c044f850f64d85eda4`). Do not substitute a
 mutable checkout or invent package adapters for unavailable host contracts.
+Server components require 2.2.1 or later; Launcher.MQTT requires exactly 2.2.1.
+Upgrade the host before installing these plugin versions. Package identities,
+semantic IDs and persisted data/protocol identities are unchanged.
 
 ## Prerequisites and validation
 
@@ -296,10 +299,10 @@ preserved by the host updater.
 Discovery metadata does not establish installability. LANCommander inspects
 the single plugin assembly under `lib/<framework>` for its
 `[LANCommanderPlugin]` metadata, including `Hosts` and host-version bounds.
-The launcher installer and loader are validated against the released beta.4 source
-[`675befe`](https://github.com/LANCommander/LANCommander/commit/675befe0673c03aded2b45995694661ce454ba95).
+The launcher installer and loader are validated against the released 2.2.1 source
+[`629dc91`](https://github.com/LANCommander/LANCommander/commit/629dc91b445b9d54525d42c044f850f64d85eda4).
 Its package reader/staging contracts still preserve only `Data`. The launcher
-remains bounded to beta.4 until another host version is explicitly validated.
+remains bounded to 2.2.1 until another host version is explicitly validated.
 Beta.4 replaces the primary-action flag with `ActionType.Primary`; the MQTT
 adapter uses that discriminator while retaining the exactly-one-primary guard.
 Earlier upstream discovery research was pinned at commit

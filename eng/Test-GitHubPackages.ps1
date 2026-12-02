@@ -169,7 +169,7 @@ try {
         component = 'Server.Mcp'
         version = $testVersion
         host = 'Server'
-        minimumHostVersion = '2.2.0-beta.4'
+        minimumHostVersion = $testComponent.minimumHostVersion
         maximumHostVersion = $null
         artifactFormat = 'nupkg'
         asset = $packageName

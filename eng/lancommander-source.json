@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/LANCommander/LANCommander.git",
-  "tag": "v2.2.0-beta.4",
-  "commit": "675befe0673c03aded2b45995694661ce454ba95",
+  "tag": "v2.2.1",
+  "commit": "629dc91b445b9d54525d42c044f850f64d85eda4",
   "projects": [
     "LANCommander.SDK",
     "LANCommander.Launcher.Plugins",

@@ -8,16 +8,16 @@ events, or modify the built-in generic webhook settings, subscriptions or UI.
 
 ## Requirements and installation
 
-Requires **LANCommander Server 2.2.0-beta.4 or later** and .NET 10. Compiled and
+Requires **LANCommander Server 2.2.1 or later** and .NET 10. Compiled and
 loader-tested against published `LANCommander.SDK`, `LANCommander.Server.Plugins`
-and `LANCommander.Server.UI` **2.2.0-beta.4**, corresponding to upstream source
-`675befe0673c03aded2b45995694661ce454ba95`. A compile-time package restore does
+and `LANCommander.Server.UI` **2.2.1**, corresponding to upstream source
+`629dc91b445b9d54525d42c044f850f64d85eda4`. A compile-time package restore does
 not upgrade the host. Newer hosts are not live-tested.
 
 The package and assembly identity is
 `LANCommander.Community.Server.DiscordWebhook`; its stable plugin ID is
-`io.github.lancommander.community.discordwebhook`. The independent initial
-version is **0.1.0-beta.1**, not a claim that it has been published.
+`io.github.lancommander.community.discordwebhook`. The independent current
+version is **0.1.0**, not a claim that it has been published.
 Package types are `LANCommander.Plugin` and `LANCommander.Plugin.Server`.
 Project filenames provide the SDK-default assembly, namespace and package
 identities. Shared `plugins/Directory.Build.props` reads this component's
@@ -99,8 +99,8 @@ credentials; never put them in logs, examples, fixed message content or commits.
 
 ## Delivery guarantees and limits
 
-The public beta.4
-[`IServerEventConsumer`](https://github.com/LANCommander/LANCommander/blob/675befe0673c03aded2b45995694661ce454ba95/LANCommander.Server.Plugins/Messaging/ServerEventContracts.cs)
+The public 2.2.1
+[`IServerEventConsumer`](https://github.com/LANCommander/LANCommander/blob/629dc91b445b9d54525d42c044f850f64d85eda4/LANCommander.Server.Plugins/Messaging/ServerEventContracts.cs)
 receives every event independently of built-in webhook filters. The plugin
 filters that stream; it does not duplicate host event publication.
 The host's default Rebus transport is in-memory, and the host dispatcher logs

@@ -119,7 +119,7 @@ function New-TestArtifact {
         component = 'Server.Mcp'
         version = $PackageVersion
         host = 'Server'
-        minimumHostVersion = '2.2.0-beta.4'
+        minimumHostVersion = $testComponent.minimumHostVersion
         maximumHostVersion = $null
         artifactFormat = 'nupkg'
         asset = $assetName

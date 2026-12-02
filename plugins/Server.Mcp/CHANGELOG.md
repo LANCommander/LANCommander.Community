@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.5
+
+- Target the stable LANCommander 2.2.1 host packages and minimum server version.
+- Preserve plugin identity, MCP endpoints, authentication and private-only packaging.
+
 ## 0.2.4
 
 - Build-only maintenance: inherit shared compiler, package and version defaults
