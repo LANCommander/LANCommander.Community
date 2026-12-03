@@ -1,14 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using LANCommander.SDK.Plugins;
 using LANCommander.Community.Server.Mcp.Pages;
 using LANCommander.Server.Plugins;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace LANCommander.Community.Server.Mcp.Tests;
@@ -110,7 +106,9 @@ public sealed class McpHttpTests(McpPluginFixture fixture) : McpTestContext(fixt
         if (expected == HttpStatusCode.OK)
         {
             Assert.Equal("text/javascript", response.Content.Headers.ContentType?.MediaType);
-            Assert.Contains("api/Auth/Login", await response.Content.ReadAsStringAsync());
+            var module = await response.Content.ReadAsStringAsync();
+            Assert.Contains("export async function copy", module);
+            Assert.DoesNotContain("api/Auth/Login", module);
         }
     }
 
@@ -141,21 +139,5 @@ public sealed class McpHttpTests(McpPluginFixture fixture) : McpTestContext(fixt
         Assert.Equal(PluginHost.Server, attribute.Hosts);
         Assert.Equal("2.2.1", attribute.MinHostVersion);
         Assert.False(new McpEndpoints().Access.IsSatisfiedBy(new ClaimsPrincipal(new ClaimsIdentity())));
-    }
-}
-
-internal sealed class TestAuthHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
-    : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
-{
-    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
-    {
-        var token = Request.Headers.Authorization.ToString();
-        if (token is not ("Bearer admin" or "Bearer user"))
-            return Task.FromResult(AuthenticateResult.NoResult());
-        var claims = new List<Claim> { new(ClaimTypes.Name, "test") };
-        if (token == "Bearer admin")
-            claims.Add(new(ClaimTypes.Role, "Administrator"));
-        return Task.FromResult(AuthenticateResult.Success(
-            new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name)), Scheme.Name)));
     }
 }

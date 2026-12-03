@@ -5,6 +5,7 @@ using LANCommander.SDK.Plugins;
 using LANCommander.Server.Plugins;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -45,6 +46,17 @@ public abstract class McpTestContext(McpPluginFixture fixture) : IAsyncLifetime
         RegisterServices(builder.Services);
         fixture.CreatePlugin().ConfigureServices(builder.Services);
         _app = builder.Build();
+        // Match LANCommander's BearerClaimsPrincipalMiddleware, which answers out-of-scope tokens with 403.
+        _app.Use(async (context, next) =>
+        {
+            if ((await context.AuthenticateAsync()).Failure is TokenScopeException scope)
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await context.Response.WriteAsync(scope.Message);
+                return;
+            }
+            await next(context);
+        });
         _app.UseAuthentication();
         _app.UseAuthorization();
         // Match LANCommander's host-enforced route-group authorization.

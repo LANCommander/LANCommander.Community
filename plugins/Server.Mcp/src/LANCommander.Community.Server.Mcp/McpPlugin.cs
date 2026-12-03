@@ -49,7 +49,9 @@ public sealed class McpPlugin : IPlugin
 
 public sealed class McpEndpoints : IServerEndpointExtension
 {
-    public string RoutePrefix => "Mcp";
+    // Also the name LANCommander's access token page offers for plugin-limited tokens (plugin:Mcp).
+    public const string Route = "Mcp";
+    public string RoutePrefix => Route;
     public PluginAccessPolicy Access => PluginAccessPolicy.Administrator;
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)

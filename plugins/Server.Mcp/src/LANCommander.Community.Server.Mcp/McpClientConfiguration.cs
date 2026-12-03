@@ -19,7 +19,11 @@ public enum McpEndpointReachability
 public static class McpClientConfiguration
 {
     public const string ServerName = "lancommander";
-    public const string EndpointPath = "api/Plugins/Mcp";
+    public const string EndpointPath = "api/Plugins/" + McpEndpoints.Route;
+    /// <summary>LANCommander's own personal access token page (2.2.0+).</summary>
+    public const string AccessTokensPath = "Profile/AccessTokens";
+    /// <summary>The host scope that limits a personal access token to this plugin's endpoints.</summary>
+    public const string TokenScope = "plugin:" + McpEndpoints.Route;
     public const string TokenVariable = "LANCOMMANDER_TOKEN";
     public const string TokenPlaceholder = "YOUR_LANCOMMANDER_TOKEN";
     public const string VsCodeInputId = "lancommander-token";
@@ -125,7 +129,7 @@ public static class McpClientConfiguration
             {
                 id = VsCodeInputId,
                 type = "promptString",
-                description = "LANCommander administrator bearer token",
+                description = "LANCommander personal access token (Mcp plugin)",
                 password = true
             }
         },
@@ -136,20 +140,6 @@ public static class McpClientConfiguration
                 type = "http",
                 url = endpoint,
                 headers = new Dictionary<string, string> { ["Authorization"] = "Bearer ${input:" + VsCodeInputId + "}" }
-            }
-        }
-    });
-
-    /// <summary>VS Code format containing a real token; only built on explicit copy.</summary>
-    public static string VsCodeConfigurationWithToken(string endpoint, string accessToken) => Serialize(new
-    {
-        servers = new Dictionary<string, object>
-        {
-            [ServerName] = new
-            {
-                type = "http",
-                url = endpoint,
-                headers = new Dictionary<string, string> { ["Authorization"] = "Bearer " + accessToken }
             }
         }
     });

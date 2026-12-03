@@ -1,6 +1,5 @@
 using Bunit;
 using System.Reflection;
-using System.Text.Json;
 using LANCommander.Community.Server.Mcp;
 using LANCommander.Community.Server.Mcp.Pages;
 using LANCommander.Server.UI.Controls;
@@ -62,60 +61,32 @@ public sealed class McpSetupTests : BunitContext
         Assert.Equal(expected, new McpPlugin().Version);
     }
 
-    [Fact]
-    public void InitialRenderDoesNotGenerateTokenAndExplainsWarning()
+[Fact]
+    public void TokenStepUsesHostPersonalAccessTokensWithoutCollectingCredentials()
     {
         var cut = Render<McpSetup>();
-        Assert.Contains("replaces this account's refresh token", cut.Markup);
-        Assert.Equal("password", cut.Find("input[name=password]").GetAttribute("type"));
-        Assert.Empty(cut.FindAll("input[aria-label='Access token']"));
+        Assert.Equal("http://localhost/Profile/AccessTokens", cut.Find("#mcp-access-tokens-link").GetAttribute("href"));
+        var text = Normalize(cut.Markup);
+        Assert.Contains("Specific plugins", text);
+        Assert.Contains("plugin:Mcp", text);
+        Assert.Contains("lc_pat_", text);
+        Assert.Empty(cut.FindAll("form"));
+        Assert.Empty(cut.FindAll("input[type=password]"));
+        Assert.Empty(cut.FindAll("input[name=username]"));
+        Assert.DoesNotContain("refresh token", text);
         Assert.Empty(JSInterop.Invocations);
     }
 
     [Fact]
-    public async Task GenerationRequiresAcknowledgmentAndTokenCanBeCleared()
+    public async Task ClipboardFailureIsVisibleWithoutEchoingDetails()
     {
         var module = JSInterop.SetupModule("http://localhost/api/Plugins/Mcp/setup.mjs");
-        module.Setup<McpSetup.TokenResult>("login", _ => true)
-            .SetResult(new("test-access-token", DateTimeOffset.UtcNow.AddHours(1)));
+        module.SetupVoid("copy", _ => true).SetException(new JSException("Do not display clipboard details"));
         var cut = Render<McpSetup>();
-        await cut.Find("form").SubmitAsync();
-        Assert.Empty(cut.FindAll("input[aria-label='Access token']"));
-        Assert.Empty(JSInterop.Invocations);
-
-        var checkbox = cut.FindComponent<Bunit.TestDoubles.Stub<Checkbox>>();
-        await cut.InvokeAsync(() => checkbox.Instance.Parameters.Get(x => x.ValueChanged).InvokeAsync(true));
-        await cut.Find("form").SubmitAsync();
-        Assert.Equal("test-access-token", cut.Find("input[aria-label='Access token']").GetAttribute("value"));
-        Assert.Equal("password", cut.Find("input[aria-label='Access token']").GetAttribute("type"));
-        module.SetupVoid("copy", _ => true).SetVoidResult();
-        await ButtonByText(cut, "Copy VS Code configuration with token").ClickAsync(new MouseEventArgs());
-        var copy = Assert.Single(module.Invocations["copy"]);
-        using var configuration = JsonDocument.Parse(Assert.IsType<string>(copy.Arguments[0]));
-        var server = configuration.RootElement.GetProperty("servers").GetProperty("lancommander");
-        Assert.Equal("http://localhost/api/Plugins/Mcp", server.GetProperty("url").GetString());
-        Assert.Equal("Bearer test-access-token", server.GetProperty("headers").GetProperty("Authorization").GetString());
-        Assert.Contains("Copied VS Code configuration with token to clipboard.", cut.Markup);
-        foreach (var snippet in cut.FindAll("pre code"))
-            Assert.DoesNotContain("test-access-token", snippet.TextContent);
-        await ButtonByText(cut, "Clear token").ClickAsync(new MouseEventArgs());
-        Assert.Empty(cut.FindAll("input[aria-label='Access token']"));
-        Assert.DoesNotContain("test-access-token", cut.Markup);
-    }
-
-    [Fact]
-    public async Task LoginFailureIsVisibleWithoutEchoingCredentials()
-    {
-        var module = JSInterop.SetupModule("http://localhost/api/Plugins/Mcp/setup.mjs");
-        module.Setup<McpSetup.TokenResult>("login", _ => true)
-            .SetException(new JSException("Do not display secret details"));
-        var cut = Render<McpSetup>();
-        var checkbox = cut.FindComponent<Bunit.TestDoubles.Stub<Checkbox>>();
-        await cut.InvokeAsync(() => checkbox.Instance.Parameters.Get(x => x.ValueChanged).InvokeAsync(true));
-        await cut.Find("form").SubmitAsync();
-        Assert.Contains("Could not generate a token", cut.Markup);
-        Assert.DoesNotContain("Do not display secret details", cut.Markup);
-        Assert.Empty(cut.FindAll("input[aria-label='Access token']"));
+        await cut.Find("button[aria-label='Copy MCP endpoint']").ClickAsync(new MouseEventArgs());
+        Assert.Contains("Could not access the clipboard", cut.Markup);
+        Assert.DoesNotContain("Do not display clipboard details", cut.Markup);
+        Assert.Empty(cut.FindAll("p[role=status]"));
     }
 
     [Fact]
@@ -195,23 +166,6 @@ public sealed class McpSetupTests : BunitContext
     }
 
     [Fact]
-    public async Task CopyAccessTokenCopiesTokenAndShowsFeedback()
-    {
-        var module = JSInterop.SetupModule("http://localhost/api/Plugins/Mcp/setup.mjs");
-        module.Setup<McpSetup.TokenResult>("login", _ => true)
-            .SetResult(new("test-access-token", DateTimeOffset.UtcNow.AddHours(1)));
-        module.SetupVoid("copy", _ => true).SetVoidResult();
-        var cut = Render<McpSetup>();
-        var checkbox = cut.FindComponent<Bunit.TestDoubles.Stub<Checkbox>>();
-        await cut.InvokeAsync(() => checkbox.Instance.Parameters.Get(x => x.ValueChanged).InvokeAsync(true));
-        await cut.Find("form").SubmitAsync();
-        await ButtonByText(cut, "Copy access token").ClickAsync(new MouseEventArgs());
-
-        Assert.Equal("test-access-token", Assert.Single(module.Invocations["copy"]).Arguments[0]);
-        Assert.Contains("Copied access token to clipboard.", cut.Find("p[role=status]").TextContent);
-    }
-
-    [Fact]
     public async Task ClipboardFailureIsVisibleWithoutLeakingException()
     {
         var module = JSInterop.SetupModule("http://localhost/api/Plugins/Mcp/setup.mjs");
@@ -226,6 +180,4 @@ public sealed class McpSetupTests : BunitContext
 
     private static string Normalize(string text) => System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ");
 
-    private static AngleSharp.Dom.IElement ButtonByText(IRenderedComponent<McpSetup> cut, string text) =>
-        cut.FindAll("button").Single(x => x.TextContent.Trim() == text);
 }
