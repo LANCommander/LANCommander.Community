@@ -31,7 +31,12 @@ public sealed class McpPlugin : IPlugin
         services.AddSingleton<IServerNavigationExtension, McpNavigation>();
         services.AddMcpServer()
             .WithHttpTransport(options => options.Stateless = true)
-            .WithTools<CatalogTools>()
+            .WithTools<GameTools>()
+            .WithTools<GameVersionTools>()
+            .WithTools<TaxonomyTools>()
+            .WithTools<InstallableToolTools>()
+            .WithTools<RedistributableTools>()
+            .WithTools<GameServerTools>()
             .WithTools<MetadataTools>();
     }
 

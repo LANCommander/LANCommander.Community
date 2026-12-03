@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using System.Text.Json;
 using LANCommander.SDK.Plugins;
 using LANCommander.Community.Server.Mcp.Pages;
 using LANCommander.Server.Plugins;
@@ -35,8 +36,25 @@ public sealed class McpHttpTests(McpPluginFixture fixture) : McpTestContext(fixt
     {
         var response = await Request("tools/list");
         var tools = response.GetProperty("result").GetProperty("tools").EnumerateArray().ToArray();
+        string[] expectedNames =
+        [
+            "create_game", "create_game_version", "create_redistributable", "create_server", "create_taxonomy", "create_tool",
+            "delete_game", "delete_game_version", "delete_redistributable", "delete_server", "delete_taxonomy", "delete_tool",
+            "get_game", "get_game_version", "get_game_links", "get_metadata", "get_redistributable", "get_server", "get_taxonomy",
+            "get_tool", "list_games", "list_game_versions", "list_metadata_providers", "list_redistributables", "list_servers",
+            "list_taxonomy", "list_tools", "rename_taxonomy", "search_metadata", "set_game_links", "update_game",
+            "update_game_version", "update_redistributable", "update_server", "update_tool"
+        ];
+        var names = tools.Select(x => x.GetProperty("name").GetString()!).ToArray();
         Assert.Equal(35, tools.Length);
-        Assert.Equal(tools.Length, tools.Select(x => x.GetProperty("name").GetString()).Distinct().Count());
+        Assert.Equal(tools.Length, names.Distinct().Count());
+        Assert.Equal(expectedNames.OrderBy(x => x), names.OrderBy(x => x));
+        Assert.All(tools, tool =>
+        {
+            var schema = tool.GetProperty("inputSchema");
+            Assert.Equal("object", schema.GetProperty("type").GetString());
+            Assert.Equal(System.Text.Json.JsonValueKind.Object, schema.GetProperty("properties").ValueKind);
+        });
         var read = tools.Single(x => x.GetProperty("name").GetString() == "list_games");
         Assert.True(read.GetProperty("annotations").GetProperty("readOnlyHint").GetBoolean());
         var delete = tools.Single(x => x.GetProperty("name").GetString() == "delete_game");
@@ -44,6 +62,17 @@ public sealed class McpHttpTests(McpPluginFixture fixture) : McpTestContext(fixt
         Assert.DoesNotContain(tools, x => x.GetProperty("name").GetString()!.Contains("script"));
         var create = tools.Single(x => x.GetProperty("name").GetString() == "create_game");
         Assert.Contains("game", create.GetProperty("inputSchema").GetProperty("properties").ToString());
+        AssertSchemaProperties(tools, "get_game", "id");
+        AssertSchemaProperties(tools, "set_game_links", "gameId", "kind", "ids");
+        AssertSchemaProperties(tools, "search_metadata", "providerName", "search", "offset", "limit");
+    }
+
+    private static void AssertSchemaProperties(JsonElement[] tools, string name, params string[] expectedProperties)
+    {
+        var properties = tools.Single(x => x.GetProperty("name").GetString() == name)
+            .GetProperty("inputSchema").GetProperty("properties");
+        var propertyNames = properties.EnumerateObject().Select(x => x.Name);
+        Assert.All(expectedProperties, property => Assert.Contains(property, propertyNames));
     }
 
     [Theory]

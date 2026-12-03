@@ -29,10 +29,10 @@ pwsh .\eng\Validate-Plugin.ps1 -Plugin Server.Mcp -OutputDirectory "$env:TEMP\se
 ```
 
 The HTTP integration tests separate server-wide behavior (`McpHttpTests`) from
-individual tool classes (`CatalogToolsTests` and `MetadataToolsTests`). Each test
-class uses an xUnit class fixture to load the plugin once, while each test gets
-its own test server, client, and provider mocks via `McpTestContext`. Add tests
-for a new tool class to its corresponding test class using the same context.
+individual tool classes. Each test class uses an xUnit class fixture to load the
+plugin once, while each test gets its own test server, client, and provider mocks
+via `McpTestContext`. Add tests for a new tool class to its corresponding test
+class using the same context.
 
 The selected package is written to the output directory as
 `LANCommander.Community.Server.Mcp.0.2.5.nupkg`. Upload it through the server's plugin
