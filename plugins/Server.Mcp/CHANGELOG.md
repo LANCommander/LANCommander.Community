@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.6
+
+- Refactored the MCP class structure so that we group tools by the area of LANCommander they are for.
+- Refactored the test infrastructure so we have better base classes in place, and reduce the chance over overloading a single test class with too much bootstrapping.
+
 ## 0.2.5
 
 - Target the stable LANCommander 2.2.1 host packages and minimum server version.

@@ -194,6 +194,36 @@ public sealed class McpSetupTests : BunitContext
         Assert.Contains("Copied Codex config.toml to clipboard.", cut.Find("p[role=status]").TextContent);
     }
 
+    [Fact]
+    public async Task CopyAccessTokenCopiesTokenAndShowsFeedback()
+    {
+        var module = JSInterop.SetupModule("http://localhost/api/Plugins/Mcp/setup.mjs");
+        module.Setup<McpSetup.TokenResult>("login", _ => true)
+            .SetResult(new("test-access-token", DateTimeOffset.UtcNow.AddHours(1)));
+        module.SetupVoid("copy", _ => true).SetVoidResult();
+        var cut = Render<McpSetup>();
+        var checkbox = cut.FindComponent<Bunit.TestDoubles.Stub<Checkbox>>();
+        await cut.InvokeAsync(() => checkbox.Instance.Parameters.Get(x => x.ValueChanged).InvokeAsync(true));
+        await cut.Find("form").SubmitAsync();
+        await ButtonByText(cut, "Copy access token").ClickAsync(new MouseEventArgs());
+
+        Assert.Equal("test-access-token", Assert.Single(module.Invocations["copy"]).Arguments[0]);
+        Assert.Contains("Copied access token to clipboard.", cut.Find("p[role=status]").TextContent);
+    }
+
+    [Fact]
+    public async Task ClipboardFailureIsVisibleWithoutLeakingException()
+    {
+        var module = JSInterop.SetupModule("http://localhost/api/Plugins/Mcp/setup.mjs");
+        module.SetupVoid("copy", _ => true).SetException(new JSException("private error details"));
+        var cut = Render<McpSetup>();
+        await cut.Find("button[aria-label='Copy Codex config.toml']").ClickAsync(new MouseEventArgs());
+
+        Assert.Contains("Could not access the clipboard", cut.Markup);
+        Assert.DoesNotContain("private error details", cut.Markup);
+        Assert.Empty(cut.FindAll("p[role=status]"));
+    }
+
     private static string Normalize(string text) => System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ");
 
     private static AngleSharp.Dom.IElement ButtonByText(IRenderedComponent<McpSetup> cut, string text) =>

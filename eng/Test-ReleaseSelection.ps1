@@ -16,7 +16,7 @@ function Assert-Fails {
 
 $single = @(Resolve-PluginSelection -Plugins @('Server.Mcp'))
 Assert-Equal 'Server.Mcp' $single[0].key 'Single-component selection'
-Assert-Equal '0.2.5' $single[0].version 'Single-component version'
+Assert-Equal '0.2.6' $single[0].version 'Single-component version'
 
 $tag = @(Resolve-PluginSelection -Tag 'launcher-mqtt-v0.2.4')
 Assert-Equal 'Launcher.MQTT' $tag[0].key 'Component-tag selection'
@@ -32,10 +32,10 @@ Assert-Equal '0.1.1' $discord[0].version 'Discord stable version'
 
 $batch = @(Resolve-PluginSelection -Plugins @('Server.Mcp', 'Server.RecompCatalog', 'Launcher.MQTT'))
 Assert-Equal @('Server.Mcp', 'Server.RecompCatalog', 'Launcher.MQTT') @($batch | ForEach-Object key) 'Coordinated LC batch'
-Assert-Equal @('0.2.5', '0.4.6', '0.2.4') @($batch | ForEach-Object version) 'Independent batch versions'
+Assert-Equal @('0.2.6', '0.4.6', '0.2.4') @($batch | ForEach-Object version) 'Independent batch versions'
 
 $all = @(Resolve-PluginSelection -Plugins @('Server.Mcp', 'Server.RecompCatalog', 'Launcher.MQTT', 'Server.Quake3', 'Server.DiscordWebhook'))
-Assert-Equal @('0.2.5', '0.4.6', '0.2.4', '0.1.0', '0.1.1') @($all | ForEach-Object version) 'Five-component stable independent versions'
+Assert-Equal @('0.2.6', '0.4.6', '0.2.4', '0.1.0', '0.1.1') @($all | ForEach-Object version) 'Five-component stable independent versions'
 $quakeMetadata = @(Get-PluginRegistry | Where-Object key -CEQ 'Server.Quake3')[0]
 Assert-Equal '2.2.1' $quakeMetadata.minimumHostVersion 'Published Quake host API baseline'
 Assert-Equal '2.2.1' $quakeMetadata.hostPackageVersion 'Quake package host baseline'
@@ -65,7 +65,8 @@ foreach ($key in @('Server.RecompCatalog', 'Launcher.MQTT')) {
         $invalid = $component | ConvertTo-Json -Depth 5 | ConvertFrom-Json
         $invalid.$field = if ($field -eq 'project') {
             "plugins/$key/LANCommander.Community.$key.Plugin/LANCommander.Community.$key.Plugin.csproj"
-        } else { "LANCommander.Community.$key.Plugin" }
+        }
+        else { "LANCommander.Community.$key.Plugin" }
         Assert-Fails { Assert-PluginComponentIdentity $invalid } "$key rejects legacy $field"
     }
     $wrongHost = $component | ConvertTo-Json -Depth 5 | ConvertFrom-Json
@@ -85,9 +86,9 @@ foreach ($version in @('01.2.3', '1.02.3', '1.2', '1.2.3-', '1.2.3-01', 'v1.2.3'
 }
 
 foreach ($case in @(
-    @('1.0.0', '0.9.9', 1), @('0.2.10', '0.2.9', 1), @('1.0.0', '1.0.0-rc.1', 1),
-    @('1.0.0-beta.2', '1.0.0-beta.10', -1), @('1.0.0-alpha', '1.0.0-alpha.1', -1),
-    @('1.0.0-1', '1.0.0-alpha', -1), @('1.0.0+build.2', '1.0.0+build.1', 0))) {
+        @('1.0.0', '0.9.9', 1), @('0.2.10', '0.2.9', 1), @('1.0.0', '1.0.0-rc.1', 1),
+        @('1.0.0-beta.2', '1.0.0-beta.10', -1), @('1.0.0-alpha', '1.0.0-alpha.1', -1),
+        @('1.0.0-1', '1.0.0-alpha', -1), @('1.0.0+build.2', '1.0.0+build.1', 0))) {
     Assert-Equal $case[2] (Compare-PluginSemVer $case[0] $case[1]) "SemVer precedence $($case[0]) vs $($case[1])"
 }
 
