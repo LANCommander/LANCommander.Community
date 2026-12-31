@@ -1,4 +1,9 @@
 <Solution>
+  <Folder Name="/Launcher.AddToSteam/">
+    <Project Path="plugins/Launcher.AddToSteam/src/LANCommander.Community.Launcher.AddToSteam/LANCommander.Community.Launcher.AddToSteam.csproj" />
+    <Project Path="plugins/Launcher.AddToSteam/tests/LANCommander.Community.Launcher.AddToSteam.HostLoader.Tests/LANCommander.Community.Launcher.AddToSteam.HostLoader.Tests.csproj" />
+    <Project Path="plugins/Launcher.AddToSteam/tests/LANCommander.Community.Launcher.AddToSteam.Tests/LANCommander.Community.Launcher.AddToSteam.Tests.csproj" />
+  </Folder>
   <Folder Name="/Launcher.MQTT/">
     <Project Path="plugins/Launcher.MQTT/src/LANCommander.Community.Launcher.MQTT.Core/LANCommander.Community.Launcher.MQTT.Core.csproj" />
     <Project Path="plugins/Launcher.MQTT/src/LANCommander.Community.Launcher.MQTT.Transport/LANCommander.Community.Launcher.MQTT.Transport.csproj" />

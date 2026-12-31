@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <Title>Add to Steam</Title>
+    <Description>Adds installed games to your Steam library, with their artwork, from the game's right-click menu or automatically as you install and uninstall them.</Description>
+    <RepositoryUrl>https://github.com/LANCommander/LANCommander.Community</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/LANCommander/LANCommander.Community/tree/main/plugins/Launcher.AddToSteam</PackageProjectUrl>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageType>LANCommander.Plugin;LANCommander.Plugin.Launcher</PackageType>
+    <PackageTags>LANCommander;plugin;launcher;steam</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+    <LANCommanderSourceRoot Condition="'$(LANCommanderSourceRoot)' == ''">$(LANCOMMANDER_SOURCE_ROOT)</LANCommanderSourceRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="$(MSBuildProjectName).Tests" />
+    <PackageReference Include="Avalonia" PrivateAssets="all" />
+    <None Include="icon.png" Pack="true" PackagePath="\" />
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+  <!-- All provided by the launcher when the plugin runs -->
+  <ItemGroup Condition="'$(LANCommanderSourceRoot)' != ''">
+    <ProjectReference Include="$(LANCommanderSourceRoot)\LANCommander.SDK\LANCommander.SDK.csproj" Private="false" PrivateAssets="all" />
+    <ProjectReference Include="$(LANCommanderSourceRoot)\LANCommander.Launcher.Plugins\LANCommander.Launcher.Plugins.csproj" Private="false" PrivateAssets="all" />
+    <ProjectReference Include="$(LANCommanderSourceRoot)\LANCommander.Launcher.Services\LANCommander.Launcher.Services.csproj" Private="false" PrivateAssets="all" />
+    <ProjectReference Include="$(LANCommanderSourceRoot)\LANCommander.Launcher.Data\LANCommander.Launcher.Data.csproj" Private="false" PrivateAssets="all" />
+  </ItemGroup>
+  <Target Name="RequireLANCommanderSourceRoot" BeforeTargets="PrepareForBuild" Condition="'$(LANCommanderSourceRoot)' == ''">
+    <Error Text="Set LANCommanderSourceRoot (or LANCOMMANDER_SOURCE_ROOT) to a LANCommander v2.2.1 source checkout to compile the host adapter." />
+  </Target>
+</Project>

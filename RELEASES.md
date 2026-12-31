@@ -28,6 +28,7 @@ original-artifact recovery still use the same checked bytes without rebuilding.
 | `Server.Quake3` | `plugins/Server.Quake3/version.txt` | `plugins/Server.Quake3/CHANGELOG.md` | `server-quake3-v<version>` | `LANCommander.Community.Server.Quake3.<version>.nupkg` | GitHub Packages; NuGet.org if trusted publishing is configured |
 | `Launcher.MQTT` | `plugins/Launcher.MQTT/version.txt` | `plugins/Launcher.MQTT/CHANGELOG.md` | `launcher-mqtt-v<version>` | `LANCommander.Community.Launcher.MQTT.<version>.nupkg` | GitHub Packages; NuGet.org if trusted publishing is configured |
 | `Server.DiscordWebhook` | `plugins/Server.DiscordWebhook/version.txt` | `plugins/Server.DiscordWebhook/CHANGELOG.md` | `server-discordwebhook-v<version>` | `LANCommander.Community.Server.DiscordWebhook.<version>.nupkg` | GitHub Packages; NuGet.org if trusted publishing is configured |
+| `Launcher.AddToSteam` | `plugins/Launcher.AddToSteam/version.txt` | `plugins/Launcher.AddToSteam/CHANGELOG.md` | `launcher-addtosteam-v<version>` | `LANCommander.Community.Launcher.AddToSteam.<version>.nupkg` | GitHub Packages; NuGet.org if trusted publishing is configured |
 
 Use complete SemVer in `version.txt`, including prerelease identifiers when
 applicable. The tag must contain that exact version, and the changelog must
@@ -75,6 +76,7 @@ the host and uses the pinned source snapshot in `eng/lancommander-source.json`
 (commit `629dc91b445b9d54525d42c044f850f64d85eda4`). Do not substitute a
 mutable checkout or invent package adapters for unavailable host contracts.
 Server components require 2.2.1 or later; Launcher.MQTT requires exactly 2.2.1.
+Launcher.AddToSteam builds against the same snapshot and accepts 2.2.1 to 2.2.2.
 Upgrade the host before installing these plugin versions. Package identities,
 semantic IDs and persisted data/protocol identities are unchanged.
 
@@ -202,7 +204,7 @@ There is one release process: the component tag workflow creates the GitHub
 Release and publishes eligible `.nupkg` components to package feeds. There are
 no separate manual feed-dispatch workflows.
 
-`eng/plugins.json` explicitly identifies feed-eligible components. All five
+`eng/plugins.json` explicitly identifies feed-eligible components. All six
 `.nupkg` components publish to GitHub Packages on every successful
 component release. NuGet.org publication uses
 [trusted publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing)
@@ -234,6 +236,7 @@ To enable NuGet.org for future tag releases, a maintainer should:
    - `LANCommander.Community.Server.RecompCatalog`
    - `LANCommander.Community.Server.Quake3`
    - `LANCommander.Community.Launcher.MQTT`
+   - `LANCommander.Community.Launcher.AddToSteam`
    - `LANCommander.Community.Server.DiscordWebhook`
 2. In GitHub, create the `release` environment. Its deployment branch/tag
    policy must allow the component release tags (`server-*-v*`,
@@ -283,7 +286,7 @@ LANCommander searches for `LANCommander.Plugin.Server` on the server and
 `LANCommander.Plugin.Launcher` on the launcher; each plugin package
 also declares the generic `LANCommander.Plugin` type. `PackageTags` are
 supplemental search terms. The server projects declare the generic and server
-types; Launcher.MQTT declares generic and launcher types. Repository/package
+types; the launcher projects declare generic and launcher types. Repository/package
 checks verify the produced metadata.
 
 Launcher.MQTT's complete private payload is under `lib/net10.0`, including its
@@ -301,7 +304,7 @@ the single plugin assembly under `lib/<framework>` for its
 `[LANCommanderPlugin]` metadata, including `Hosts` and host-version bounds.
 The launcher installer and loader are validated against the released 2.2.1 source
 [`629dc91`](https://github.com/LANCommander/LANCommander/commit/629dc91b445b9d54525d42c044f850f64d85eda4).
-Its package reader/staging contracts still preserve only `Data`. The launcher
+Its package reader/staging contracts still preserve only `Data`. Launcher.MQTT
 remains bounded to 2.2.1 until another host version is explicitly validated.
 Beta.4 replaces the primary-action flag with `ActionType.Primary`; the MQTT
 adapter uses that discriminator while retaining the exactly-one-primary guard.

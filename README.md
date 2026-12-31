@@ -11,6 +11,7 @@ projects and releases.
 - [Server.Quake3](plugins/Server.Quake3/README.md)
 - [Server.DiscordWebhook](plugins/Server.DiscordWebhook/README.md)
 - [Launcher.MQTT](plugins/Launcher.MQTT/README.md)
+- [Launcher.AddToSteam](plugins/Launcher.AddToSteam/README.md)
 
 Each child README is the canonical guide for its plugin's requirements,
 compatibility, setup, installation, behavior, and limitations.
@@ -42,7 +43,7 @@ Validate a single plugin and create its local install artifact with
 `eng/Validate-Plugin.ps1`, selecting a component from the registry:
 
 ```powershell
-pwsh .\eng\Validate-Plugin.ps1 -Plugin <Server.Mcp|Server.RecompCatalog|Launcher.MQTT|Server.Quake3|Server.DiscordWebhook> -OutputDirectory <new-output-directory>
+pwsh .\eng\Validate-Plugin.ps1 -Plugin <Server.Mcp|Server.RecompCatalog|Launcher.MQTT|Server.Quake3|Server.DiscordWebhook|Launcher.AddToSteam> -OutputDirectory <new-output-directory>
 ```
 
 The output directory must not already exist. See each plugin README for its

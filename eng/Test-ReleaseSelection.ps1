@@ -25,17 +25,20 @@ Assert-Equal '0.2.4' $tag[0].version 'Component-tag SemVer'
 $quake = @(Resolve-PluginSelection -Tag 'server-quake3-v0.1.0')
 Assert-Equal 'Server.Quake3' $quake[0].key 'Quake component-tag selection'
 Assert-Equal '0.1.0' $quake[0].version 'Quake stable version'
-Assert-Equal 5 @(Get-PluginRegistry).Count 'Complete component registry'
+Assert-Equal 6 @(Get-PluginRegistry).Count 'Complete component registry'
 $discord = @(Resolve-PluginSelection -Tag 'server-discordwebhook-v0.1.1')
 Assert-Equal 'Server.DiscordWebhook' $discord[0].key 'Discord independent component selection'
 Assert-Equal '0.1.1' $discord[0].version 'Discord stable version'
+$steam = @(Resolve-PluginSelection -Tag 'launcher-addtosteam-v0.1.0')
+Assert-Equal 'Launcher.AddToSteam' $steam[0].key 'Add to Steam independent component selection'
+Assert-Equal '0.1.0' $steam[0].version 'Add to Steam stable version'
 
 $batch = @(Resolve-PluginSelection -Plugins @('Server.Mcp', 'Server.RecompCatalog', 'Launcher.MQTT'))
 Assert-Equal @('Server.Mcp', 'Server.RecompCatalog', 'Launcher.MQTT') @($batch | ForEach-Object key) 'Coordinated LC batch'
 Assert-Equal @('0.3.0', '0.4.6', '0.2.4') @($batch | ForEach-Object version) 'Independent batch versions'
 
-$all = @(Resolve-PluginSelection -Plugins @('Server.Mcp', 'Server.RecompCatalog', 'Launcher.MQTT', 'Server.Quake3', 'Server.DiscordWebhook'))
-Assert-Equal @('0.3.0', '0.4.6', '0.2.4', '0.1.0', '0.1.1') @($all | ForEach-Object version) 'Five-component stable independent versions'
+$all = @(Resolve-PluginSelection -Plugins @('Server.Mcp', 'Server.RecompCatalog', 'Launcher.MQTT', 'Server.Quake3', 'Server.DiscordWebhook', 'Launcher.AddToSteam'))
+Assert-Equal @('0.3.0', '0.4.6', '0.2.4', '0.1.0', '0.1.1', '0.1.0') @($all | ForEach-Object version) 'Six-component stable independent versions'
 $quakeMetadata = @(Get-PluginRegistry | Where-Object key -CEQ 'Server.Quake3')[0]
 Assert-Equal '2.2.1' $quakeMetadata.minimumHostVersion 'Published Quake host API baseline'
 Assert-Equal '2.2.1' $quakeMetadata.hostPackageVersion 'Quake package host baseline'

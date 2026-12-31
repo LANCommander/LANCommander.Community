@@ -12,6 +12,7 @@ Current component roots are:
 - `LANCommander.Community.Server.RecompCatalog`
 - `LANCommander.Community.Server.Quake3` and its `.Core` / test projects
 - `LANCommander.Community.Launcher.MQTT`
+- `LANCommander.Community.Launcher.AddToSteam` and its test projects
 - `LANCommander.Community.Server.DiscordWebhook` and its test project
 
 ## Repository layout

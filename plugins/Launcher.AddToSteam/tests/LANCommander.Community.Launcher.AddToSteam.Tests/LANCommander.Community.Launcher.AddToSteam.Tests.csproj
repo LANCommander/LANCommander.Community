@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <LANCommanderSourceRoot Condition="'$(LANCommanderSourceRoot)' == ''">$(LANCOMMANDER_SOURCE_ROOT)</LANCommanderSourceRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup Condition="'$(LANCommanderSourceRoot)' != ''">
+    <ProjectReference Include="$(LANCommanderSourceRoot)\LANCommander.SDK\LANCommander.SDK.csproj" />
+    <ProjectReference Include="$(LANCommanderSourceRoot)\LANCommander.Launcher.Plugins\LANCommander.Launcher.Plugins.csproj" />
+    <ProjectReference Include="$(LANCommanderSourceRoot)\LANCommander.Launcher.Services\LANCommander.Launcher.Services.csproj" />
+    <ProjectReference Include="$(LANCommanderSourceRoot)\LANCommander.Launcher.Data\LANCommander.Launcher.Data.csproj" />
+    <ProjectReference Include="..\..\src\LANCommander.Community.Launcher.AddToSteam\LANCommander.Community.Launcher.AddToSteam.csproj" />
+  </ItemGroup>
+  <Target Name="RequireLANCommanderSourceRoot" BeforeTargets="PrepareForBuild" Condition="'$(LANCommanderSourceRoot)' == ''">
+    <Error Text="Set LANCommanderSourceRoot (or LANCOMMANDER_SOURCE_ROOT) to a LANCommander v2.2.1 source checkout to run these tests." />
+  </Target>
+</Project>
