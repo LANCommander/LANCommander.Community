@@ -15,16 +15,19 @@ $packageOutput = if ($OutputDirectory) { $OutputDirectory } else {
     Join-Path $repositoryRoot "artifacts/validation-$($component.tagPrefix)"
 }
 
-if ($Plugin -eq 'Launcher.MQTT') {
+if ($component.host -eq 'Launcher') {
     $hostSource = Join-Path $repositoryRoot '.cache/lancommander-2.2.1'
     & (Join-Path $PSScriptRoot 'Prepare-LANCommanderSource.ps1') -Destination $hostSource | Out-Null
     $env:LANCOMMANDER_SOURCE_ROOT = $hostSource
+}
+
+if ($Plugin -eq 'Launcher.MQTT') {
     $env:LANCOMMANDER_MQTT_PLUGIN_PATH = Join-Path $repositoryRoot 'plugins/Launcher.MQTT/src/LANCommander.Community.Launcher.MQTT/bin/Release/net10.0/plugin-package/LANCommander.Community.Launcher.MQTT.dll'
     $env:LANCOMMANDER_HA_TEMPLATE_EXPORT = Join-Path ([IO.Path]::GetTempPath()) "lancommander-ha-discovery-$PID.json"
 }
 
 foreach ($testProject in $testProjects) {
-    if ($Plugin -eq 'Launcher.MQTT' -and $testProject -match 'HostLoader\.Tests') {
+    if ($component.host -eq 'Launcher' -and $testProject -match 'HostLoader\.Tests') {
         continue # The host tests run against the extracted nupkg after packaging.
     }
     & dotnet test $testProject -c Release --nologo

@@ -26,7 +26,7 @@ New-Item -ItemType Directory -Force -Path $artifactDirectory | Out-Null
 $project = Join-Path $repositoryRoot $component.project
 $packageId = $component.packageId
 
-if ($Plugin -eq 'Launcher.MQTT') {
+if ($component.host -eq 'Launcher') {
     $hostSource = if ($env:LANCOMMANDER_SOURCE_ROOT) {
         [IO.Path]::GetFullPath($env:LANCOMMANDER_SOURCE_ROOT)
     }
@@ -37,11 +37,11 @@ if ($Plugin -eq 'Launcher.MQTT') {
     $sourcePin = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'lancommander-source.json') -Raw | ConvertFrom-Json
     $actualCommit = (& git -C $hostSource rev-parse HEAD).Trim()
     if ($LASTEXITCODE -ne 0 -or $actualCommit -cne $sourcePin.commit) {
-        throw "Launcher.MQTT requires LANCommander source $($sourcePin.commit); found '$actualCommit'."
+        throw "$Plugin requires LANCommander source $($sourcePin.commit); found '$actualCommit'."
     }
     $env:LANCOMMANDER_SOURCE_ROOT = $hostSource
     & dotnet build $project -c Release --nologo "-p:LANCommanderSourceRoot=$hostSource"
-    if ($LASTEXITCODE -ne 0) { throw "Launcher.MQTT build failed with exit code $LASTEXITCODE." }
+    if ($LASTEXITCODE -ne 0) { throw "$Plugin build failed with exit code $LASTEXITCODE." }
     if ($Package) {
         & dotnet pack $project -c Release --no-build -o $artifactDirectory --nologo "-p:LANCommanderSourceRoot=$hostSource"
     }
@@ -76,6 +76,9 @@ else {
     elseif ($Plugin -eq 'Server.DiscordWebhook') {
         & (Join-Path $repositoryRoot 'plugins/Server.DiscordWebhook/eng/Test-Package.ps1') -PackagePath $asset -ExpectedVersion $version
     }
+    elseif ($Plugin -eq 'Launcher.AddToSteam') {
+        & (Join-Path $repositoryRoot 'plugins/Launcher.AddToSteam/eng/Test-Package.ps1') -PackagePath $asset -ExpectedVersion $version
+    }
     else {
         & (Join-Path $PSScriptRoot 'Test-Recomp-Package.ps1') -PackagePath $asset -ExpectedVersion $version
     }
@@ -91,7 +94,7 @@ $manifest = [ordered]@{
     minimumHostVersion = $component.minimumHostVersion
     maximumHostVersion = $component.maximumHostVersion
     lanCommanderPackageVersion = $component.hostPackageVersion
-    lanCommanderSourceCommit = if ($Plugin -eq 'Launcher.MQTT') { $sourcePin.commit } elseif ($component.hostSourceCommit) { $component.hostSourceCommit } else { $null }
+    lanCommanderSourceCommit = if ($component.host -eq 'Launcher') { $sourcePin.commit } elseif ($component.hostSourceCommit) { $component.hostSourceCommit } else { $null }
     artifactFormat = $component.artifactFormat
     asset = Split-Path -Leaf $asset
     sha256 = $hash

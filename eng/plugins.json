@@ -146,6 +146,37 @@
       "artifactFormat": "nupkg",
       "githubPackagesEligible": true,
       "nugetOrgEligible": true
+    },
+    {
+      "key": "Launcher.AddToSteam",
+      "tagPrefix": "launcher-addtosteam",
+      "versionFile": "plugins/Launcher.AddToSteam/version.txt",
+      "project": "plugins/Launcher.AddToSteam/src/LANCommander.Community.Launcher.AddToSteam/LANCommander.Community.Launcher.AddToSteam.csproj",
+      "tests": [
+        "plugins/Launcher.AddToSteam/tests/LANCommander.Community.Launcher.AddToSteam.Tests/LANCommander.Community.Launcher.AddToSteam.Tests.csproj",
+        "plugins/Launcher.AddToSteam/tests/LANCommander.Community.Launcher.AddToSteam.HostLoader.Tests/LANCommander.Community.Launcher.AddToSteam.HostLoader.Tests.csproj"
+      ],
+      "rootNamespace": "LANCommander.Community.Launcher.AddToSteam",
+      "packageId": "LANCommander.Community.Launcher.AddToSteam",
+      "assemblyName": "LANCommander.Community.Launcher.AddToSteam",
+      "packageTypes": [
+        "LANCommander.Plugin",
+        "LANCommander.Plugin.Launcher"
+      ],
+      "packageTags": [
+        "LANCommander",
+        "plugin",
+        "launcher",
+        "steam"
+      ],
+      "host": "Launcher",
+      "minimumHostVersion": "2.2.1",
+      "maximumHostVersion": "2.2.2",
+      "hostPackageVersion": "2.2.1",
+      "hostSourceCommit": "629dc91b445b9d54525d42c044f850f64d85eda4",
+      "artifactFormat": "nupkg",
+      "githubPackagesEligible": true,
+      "nugetOrgEligible": true
     }
   ]
 }
